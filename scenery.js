@@ -235,10 +235,28 @@ function scenery(){
  }else{
   out+=fenceRun(house+18,hy-11,bx-house-36,12)+vegetation(house-homeW*.47,hy,25)
  }
- out+=farmhouse()+shadow(bx+2,by-3,barnW*.65,barnW*.16)+tile('barn',bx-barnW/2,by-barnW*.9,barnW,barnW*.9);
+ out+=farmhouse();
+ hot('go:11','Inside cottage',house,hy-L.homeH*.45,homeW*.86,L.homeH*.86);
+ if(hasAnimal('hen'))hot('barn','Visit the barn',bx,by-barnW*.42,barnW*.95,barnW*.85);
+ if(S.restore>0)hot('townMarket','Sell at the farm stand',mx,my-shopW*.42,shopW*.9,shopW*.85);
+ if(hasAnimal('hen'))out+=shadow(bx+2,by-3,barnW*.65,barnW*.16)+tile('barn',bx-barnW/2,by-barnW*.9,barnW,barnW*.9);
+ else{
+  out+=art('hedge',bx,by-6,barnW*1.09,barnW*.62)+art('wood',bx-13,by-3,33)+art('toolbox',bx+9,by-3,30);
+  out+=board(bx,by+1,'Rebuild',57,true,14);
+  hot('rebuild','Restore your farm',bx,by-11,X(barnW,57),45)
+ }
  const bottom=py+ph/2,back=py-ph/2;
- out+=shadow(mx+1,my-3,shopW*.68,shopW*.17)+tile('shop',mx-shopW/2,my-shopW*.88,shopW,shopW*.88);
+ if(S.restore===0){
+  out+=shadow(mx,my-2,shopW*.53,6)+art('well',mx,my,shopW*.94)+art('daisies',mx-shopW*.32,my+2,shopW*.34);
+  hot('watering','Watering guide',mx,my-shopW*.33,shopW,shopW*.89)
+ }else out+=shadow(mx+1,my-3,shopW*.68,shopW*.17)+tile('shop',mx-shopW/2,my-shopW*.88,shopW,shopW*.88);
  
+ if(!hasAnimal('hen')){
+  const fence=px-pw*.42;
+  out+=fenceRun(fence,py+ph*.34,pw*.85,ph*.37);
+  out+=art('sunflowers',px,py+ph*.35,pw*.87,ph*1.33)+art('tulips',px+pw*.24,py+ph*.50,pw*.45);
+  hot('friends','Meet the neighbours',px,py,pw,ph*1.25)
+ }else{
  if(dateInfo().index!==3)out+=ellipse(px,py,pw*.5,ph*.59,'#abd34b',.42);
  out+=fenceRun(px-pw*.46,back,pw*.92,ph*.33);
  for(let s of [-1,1]){
@@ -248,6 +266,7 @@ function scenery(){
    out+=path(d,'none','stroke="#81451f" stroke-width="3.4" stroke-linecap="round"')+path(d,'none','stroke="#dc9147" stroke-width="2.1"')
   }
   out+=rect((ax+bx)/2-1.55,py-13,3.1,13,1.2,'url(#bronze)','stroke="#7a381c" stroke-width=".55"')
+ }
  }
  for(let row of plots)out+=bed(row.x,row.y,tw,th,row.i);
  const fl=fy+fh;
@@ -374,13 +393,14 @@ function friendView(i){
  if(i===0&&S.petStory>=3)out+=art('daisies',x+w*.42,y+5,w*.29);
  else out+=vegetation(x+w*.45,y+2,w*.216);
  out+=shadow(px,py,h*.39,5)+art('farmer'+(i+1),px,py,h*.82,h);
- const req=request(i),bubbleX=px+h*.353,bubbleY=py-h*.852;
- out+=ellipse(bubbleX,bubbleY,10,10,'#9e5824')+ellipse(bubbleX,bubbleY,9,9,'#fff6cf')+art(req.id,bubbleX,bubbleY+7,14,14);
- out+=board(px,py+6,j.name,narrow?46:54,true,14);
- hot('visit:'+i,j.name+'’s order',px,py-h*.39,X(h*.916,46),h+16);
- hot('visit:'+i,'Visit '+j.name,x,y-w*.44,w,w*.9);
+ const familiar=knows(i),req=request(i),bubbleX=px+h*.353,bubbleY=py-h*.852;
+ out+=ellipse(bubbleX,bubbleY,10,10,'#9e5824')+ellipse(bubbleX,bubbleY,9,9,'#fff6cf')+art(familiar?req.id:'heart',bubbleX,bubbleY+7,14,14);
+ out+=board(px,py+6,familiar?j.name:'Say hello',familiar?(narrow?46:54):61,true,14);
+ hot('visit:'+i,familiar?j.name+'’s order':'Introduce yourself',px,py-h*.39,X(h*.916,familiar?46:61),h+16);
+ hot('visit:'+i,'Visit '+(familiar?j.name:landmark(i)),x,y-w*.44,w,w*.9);
  const done=S.helpers[i]===S.day;
  out+=shadow(tx,ty,sz*.59,5)+art(chores[i][2],tx,ty,sz,sz);
+ if(!familiar)return out;
  out+=board(tx,ty+6,done?'Done today':'Help out',narrow?59:66,!done,14);
  hot('favour:'+i,chores[i][0],tx,ty-sz*.33,X(sz+9,59),sz+16);
  return out
@@ -499,10 +519,11 @@ function livingRoom(){
  for(let [id,u,b,w,h] of [['rug',.5,.82,2.08,.81],['pot',.79,.59,.7,1.1],['books',.816,.57,.87,1.12],['hearth',.495,.598,1.13,1.06],['sofa',W>H?.2:.21,.667,1.48,1.13],['quilt',W>H?.307:.209,W>H?.82:.828,.93,.94],['chair',.237,.704,1.22,1.34],['table',.54,.685,1.02,.91]]){
   if(S.furn[id]!==1)continue;
   let a=x(u),y=M(b*H,base-3);
-  if(id==='quilt')y=M(y,base-17);
+  if(id==='quilt')y=M(y,base-24);
   if(id==='quilt'&&W>H&&S.furn.sofa===1)a=x(.345);
   if(id==='hearth'&&W>H&&!S.moveRoom){a=x0+ww*.15;y=H*.492;w=1.47;h=1.24}
-  if(id==='rug')out+=tile(id,a-size*w/2,y-size*h,size*w,size*h);
+  if(id==='quilt')hot('time','Go to bed',a,y-size*h/2,size*w,size*h);
+ if(id==='rug')out+=tile(id,a-size*w/2,y-size*h,size*w,size*h);
   else out+=shadow(a,y-1,size*w*.54,6)+group(a,y,art(id,0,0,w*size,h*size));
   
  }
@@ -516,8 +537,8 @@ function livingRoom(){
   badges.forEach((a,i)=>{out+=art(a,mid+width*(i-(badges.length-1)/2),y,width*.87)})
  }
  let b=base-16;
- out+=board(mid,b,'Decorate',75,true,16);
- hot('decorate','Decorate the house',mid,b,78,23);
+ out+=board(mid,b,'Bedtime',75,true,16);
+ hot('time','Bedtime and calendar',mid,b,78,27);
  return out
 }
 function fairScene(){

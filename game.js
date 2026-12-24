@@ -1,23 +1,23 @@
 'use strict';
 // Game rules use active play time. No network, ads or real-money purchases.
 const crops={
- carrot:{name:'Carrot',cost:0,value:6,time:15,level:1,xp:3},
- tomato:{name:'Tomato',cost:3,value:14,time:27,level:2,xp:5},
- corn:{name:'Corn',cost:5,value:23,time:42,level:3,xp:8},
- berry:{name:'Blueberry',cost:8,value:33,time:55,level:4,xp:10},
- pumpkin:{name:'Pumpkin',cost:12,value:51,time:78,level:5,xp:14}
+ carrot:{name:'Carrot',cost:0,value:6,days:4,legacySeconds:15,level:1,xp:3},
+ tomato:{name:'Tomato',cost:3,value:14,days:5,legacySeconds:27,level:2,xp:5},
+ corn:{name:'Corn',cost:5,value:23,days:6,legacySeconds:42,level:3,xp:8},
+ berry:{name:'Blueberry',cost:8,value:33,days:6,legacySeconds:55,level:4,xp:10},
+ pumpkin:{name:'Pumpkin',cost:12,value:51,days:7,legacySeconds:78,level:5,xp:14}
 };
 const goods={...crops,egg:{name:'Egg',value:12},milk:{name:'Milk',value:20},wool:{name:'Wool',value:37},apple:{name:'Apple',value:9}};
 const animals={
- hen:{name:'Pip',kind:'Chicken',item:'egg',time:36},
- cow:{name:'Clover',kind:'Cow',item:'milk',time:54},
- sheep:{name:'Cloud',kind:'Sheep',item:'wool',time:70}
+ hen:{name:'Pip',kind:'Chicken',item:'egg'},
+ cow:{name:'Clover',kind:'Cow',item:'milk'},
+ sheep:{name:'Cloud',kind:'Sheep',item:'wool'}
 };
 const plans={
  house:[['Build a porch',80,2,'A front porch and picket railings.'],['Add a loft',200,4,'A taller roof and your own flag.'],['Finish the farmhouse',490,7,'A grand home with a golden crest.']],
  land:[['East field',95,2,'Grow 15 crops at once.'],['Hilltop field',235,4,'Space for 18 crops.'],['South field',520,6,'A fourth row, for 24 crops.']],
- tool:[['Wide watering can',60,2,'Water a whole row with one tap.'],['Sprinklers',180,3,'Water every new seed automatically.'],['Mini tractor',360,5,'Harvest all ripe crops with one tap.'],['Seed drill',580,7,'Plant an entire row with one tap.']],
- barn:[['Adopt Cloud',135,3,'A fluffy sheep who grows wool.'],['Feed trough',295,5,'Animals make two items at a time.'],['Cosy barn',440,6,'Animal treats work twice as fast.']]
+ tool:[['Wide watering can',60,2,'Water a whole row with one tap.'],['Sprinklers',180,3,'Water seeds and growing crops every morning.'],['Mini tractor',360,5,'Harvest all ripe crops with one tap.'],['Seed drill',580,7,'Plant an entire row with one tap.']],
+ barn:[['Adopt Cloud',135,3,'A fluffy sheep who grows wool.'],['Feed trough',295,5,'Animals make two items at a time.'],['Cosy barn',440,6,'Automatically feed animals after each collection.']]
 };
 const neighbours=[
  {name:'Mia',job:'Baker',asks:[['carrot',2,'Let’s bake carrot muffins for the picnic!'],['egg',2,'I’m making pancakes for the village.'],['milk',2,'I need milk for my custard tarts.'],['pumpkin',2,'Can you help me bake a pumpkin pie?']]},
@@ -74,17 +74,136 @@ function dateInfo(day=S.day){
 function salePrice(id){
  return dateInfo().index===3&&['wool','milk','egg'].includes(id)?Math.ceil(goods[id].value*1.25):goods[id].value
 }
-function growTime(id){return Math.ceil(crops[id].time*(dateInfo().fast.includes(id)?.75:1))}
-function progressOf(p){
- if(!p||p.at===null)return 0;
- return Math.max(0,Math.min(1,1-(p.at-S.elapsed)/(p.duration||crops[p.id].time)))
+// Growth is measured in watered nights. Watering and sleeping are separate steps.
+const wakeMinute=7*60,bedMinute=22*60;
+function growTime(id,day=S.day){return crops[id].days-(dateInfo(day).fast.includes(id)?1:0)}
+function cropStart(id,established=false){
+ return {id,established,need:established?3:growTime(id),nights:0,waterDay:0}
 }
+function ripe(p){return !!p&&p.nights>=p.need}
+function thirsty(p){return !!p&&!ripe(p)&&p.waterDay!==S.day}
+function progressOf(p){return p?clamp(p.nights/p.need,0,1):0}
 function stageOf(p){
- const g=progressOf(p);
  if(!p)return 0;
- if(p.established)return g>=1?4:g>=.55?3:g>.12?2:1;
- return g>=1?4:g>=.67?3:g>=.37?2:g>=.12?1:0
+ if(ripe(p))return 4;
+ if(p.established)return p.nights>=2?3:p.nights?2:1;
+ if(!p.nights)return 0;
+ if(p.nights===1)return 1;
+ if(p.nights===p.need-1&&!thirsty(p))return 3;
+ return progressOf(p)<.68?2:3
 }
+function fieldReport(){
+ const rows=S.field.filter(Boolean),dry=rows.filter(thirsty).length,ready=rows.filter(ripe).length;
+ const wet=rows.filter(p=>!ripe(p)&&!thirsty(p));
+ return {dry,ready,wet:wet.length,due:wet.filter(p=>p.nights+1>=p.need).length,empty:capacity()-rows.length}
+}
+function pace(){return S.slow?1.5:3}
+function advance(dt,playing=false){
+ // Let a hooked fish or a barn round finish without a bedtime interruption.
+ if(!playing&&S.minute>=bedMinute)return;
+ S.elapsed+=dt;
+ if(!playing){
+  let was=S.minute;
+  S.minute=M(bedMinute,S.minute+dt*pace());
+  const span=wetSpan(S.day);
+  if(span&&was<span[1]&&S.minute>=span[0])waterField()
+ }
+ routine()
+}
+function sleepUntilDawn(){
+ const report=fieldReport(),day=S.day;
+ for(const p of S.field)if(p&&!ripe(p)&&p.waterDay===day)p.nights++;
+ S.elapsed+=(1440-S.minute+wakeMinute)/pace();
+ S.day++;S.minute=wakeMinute;
+ if(S.place!==1)S.lastPlace=S.place;
+ S.place=1;
+ if(S.tool>=2)waterField();
+ const prior=S.autoCount;routine(true);
+ const harvested=S.autoCount-prior;
+ return {...report,harvested}
+}
+function plant(i){
+ if(!Number.isInteger(i)||i<0||i>=capacity()||S.field[i])return false;
+ const id=S.seed,g=crops[id];if(!g||(!(S.bulbs[id]>0)&&S.coins<g.cost)||g.level>S.level)return false;
+ if(S.bulbs[id]>0)S.bulbs[id]--;else S.coins-=g.cost;
+ S.field[i]=cropStart(id);inc('plant');
+ if(S.tool>=2||raining())water(i);
+ return true
+}
+function water(i){
+ const p=S.field[i];if(!thirsty(p))return false;
+ p.waterDay=S.day;inc('water');return true
+}
+function rowOf(i){return S.restore===0?F(i/2):i<12?F(i/4):i<18?(i-12)%3:3}
+function waitFor(at){return X(0,Math.ceil(at-S.elapsed))}
+
+// Carry the existing harvest, barn work, friendships and all upgrades forward.
+function dayDefaults(s){
+ if(!s.daily){
+  if(s.machines.glass&&!s.glassReady)s.glassSeed=s.underGlass;
+  s.restore=3;s.intro='returning';s.oldGoals=true;
+  s.known=s.friends.map((v,i)=>!!(v||s.stories[i]||s.helpers[i]));
+  for(const p of s.field){
+   if(!p)continue;
+   const need=p.established?3:growTime(p.id,s.day);
+   const fraction=p.at==null?0:1-(p.at-s.elapsed)/(p.duration||crops[p.id].legacySeconds);
+   p.need=need;p.nights=clamp(F(need*fraction),0,need);p.waterDay=p.at==null?0:s.day;
+   delete p.at;delete p.duration
+  }
+  for(const id of Object.keys(animals)){
+   const at=s.feed[id];s.feed[id]=at==null?null:at<=s.elapsed||s.chores[id]?s.day:s.day+1
+  }
+  s.minute=clamp(s.minute,wakeMinute,bedMinute);
+  s.daily=1
+ }
+ s.known??=[false,false,false];s.metCount=s.known.filter(Boolean).length;
+ s.visitingJobs??={};return s
+}
+function hasAnimal(k){
+ return k==='hen'?S.restore>=2:k==='cow'?S.restore>=3:k==='sheep'&&S.barn>0&&S.restore>=3
+}
+function knows(i){return !!S.known[i]}
+function stranger(place){return place>=3&&place<=5&&!knows(place-3)}
+function landmark(i){return ['Bakery','Lodge','Studio'][i]}
+function placeName(i){return stranger(i)?landmark(i-3):places[i].name}
+function introduce(i){
+ if(!neighbours[i]||S.place!==3+i||knows(i))return false;
+ S.known[i]=true;S.metCount++;gain(4);return true
+}
+const restoration=[
+ {name:'Reopen the farm stand',short:'Farm stand',pic:'shop',cost:15,desc:'Expand to eight plots and sell from your own stand.',needs:[['picked',3,'Pick 3 crops','go:1']]},
+ {name:'Repair the barn',short:'Old barn',pic:'barn',cost:30,desc:'Mend the roof and bring Pip the hen home. Feed her today to hunt for eggs tomorrow.',needs:[['sold',1,'Sell something','townMarket'],['metCount',1,'Meet a neighbour','friends']]},
+ {name:'Open the pasture',short:'Pasture',pic:'cow',cost:40,desc:'Welcome Clover the cow, open all 12 plots and unlock farm design and upgrades.',needs:[['jobhen',1,'Finish an egg hunt','barn'],['metCount',2,'Meet 2 neighbours','friends'],['tomato',3,'Pick 3 tomatoes','seed']]}
+];
+function restoreCount(k){return S[k]??value(k)}
+function restoreReady(i){
+ const plan=restoration[i];
+ return !!plan&&i===S.restore&&S.coins>=plan.cost&&plan.needs.every(([k,n])=>restoreCount(k)>=n)
+}
+function restoreFarm(i){
+ if(!restoreReady(i))return false;
+ S.coins-=restoration[i].cost;S.restore++;gain(6);return true
+}
+function canUpgrade(k){return S.restore>=3||k==='house'||(k==='tool'&&S.restore>=1&&S.tool===0)}
+function farmGoals(){return S.oldGoals?tasks:firstGoals}
+const firstGoals=[
+ ['plant',3,'Plant 3 seeds','Tap the plus signs on three soil patches. Your carrot seeds are free.','seed',5],
+ ['water',3,'Water 3 crops','Tap each blue drop. Tap the clock to sleep, then water again in the morning.','can',5],
+ ['picked',3,'Pick 3 crops','Water on three different days for spring carrots. Sleep after each watering. Tap the sparkling roots when you wake up.','carrot',15],
+ ['restore',1,'Open the stand','Tap Build to clear more soil and reopen the little farm stand.','shop',10],
+ tasks[1],
+ ['metCount',1,'Say hello','Visit the bakery, lodge or studio. Tap the person to introduce yourself.','friends',5],
+ ['restore',2,'Fix the barn','Open Build to repair the barn. Pip is waiting to come home.','barn',10],
+ ['care',1,'Feed Pip','Tap your barn to feed Pip. She will lay eggs overnight.','hen',5],
+ ['jobhen',1,'Find the eggs','After feeding Pip, sleep and play Find eggs in the barn.','egg',10],
+ ['metCount',2,'Meet someone','Find a second neighbour on the map and say hello.','friends',5],
+ ['tomato',3,'Pick 3 tomatoes','Choose tomato seeds and plant three. Water on five days, or four if planted in summer. Rain counts, too!','tomato',15],
+ ['restore',3,'Open pasture','Tap Build to make room for Clover and the third row of crops.','cow',15],
+ ['metCount',3,'Meet all 3','Visit the last studio, bakery or lodge on the Friends list.','heart',10],
+ ...tasks.slice(5)
+];
+
+
 function initChanges(s){
  s.place=Number.isInteger(s.place)&&s.place>=0&&s.place<12?s.place:1;
  if(!Number.isInteger(s.lastPlace)||s.lastPlace<0||s.lastPlace>=12||s.lastPlace===s.place)s.lastPlace=null;
@@ -94,7 +213,7 @@ function initChanges(s){
  for(let k in levels)if(Number.isFinite(mix[k]))levels[k]=Math.max(0,Math.min(100,Math.round(mix[k])));
  s.audio={enabled:mix.enabled!==false,thunder:mix.thunder!==false,...levels};
  s.yard=readYard(s.yard);s.yardBook=savedPlans(s.yardBook);
- return petDefaults(addChapter(s))
+ return dayDefaults(petDefaults(addChapter(s)))
 }
 function packPrice(id){return Math.max(0,crops[id].cost*4)}
 function buyPack(id){
@@ -128,10 +247,6 @@ function liftTree(i){
  const tr=S.trees[i];if(!S.orchard||!tr||treeStage(tr)===3)return false;
  S.nursery[tr.id]=(S.nursery[tr.id]||0)+1;S.trees[i]=null;return true
 }
-function helpOut(i){
- if(i<0||i>2||S.helpers[i]===S.day)return false;
- S.helpers[i]=S.day;add(['egg','milk','apple'][i]);gain(4);inc('favours');return true
-}
 
 // Weather windows use local game minutes. Day 1 starts with morning mist.
 const patterns=[
@@ -143,11 +258,11 @@ const patterns=[
 const weatherNames={mist:'Morning mist',showers:'Showers',breeze:'Breezy',rain:'Rain',sun:'Clear',storm:'Thunderstorm',snow:'Snow',flurry:'Snow flurries',bow:'Rainbow'};
 function forecast(day=S.day){
  const d=dateInfo(day),j=d.date===7?6:(d.date-1+(d.year-1)*2)%6;
- return patterns[d.index][j]
+ return day===2?'breeze':day===3?'sun':patterns[d.index][j]
 }
 function wetSpan(day){
  let k=forecast(day);
- return k==='storm'?[720,1020]:k==='showers'?[360,690]:k==='rain'?[0,1110]:k==='mist'&&day===1?[960,1080]:null
+ return k==='storm'?[720,1020]:k==='showers'?[360,690]:k==='rain'?[0,1110]:null
 }
 function sky(day=S.day,time=S.minute){
  let w=forecast(day),span=wetSpan(day);
@@ -161,7 +276,7 @@ function sky(day=S.day,time=S.minute){
  return w
 }
 function raining(w=sky()){return ['showers','storm','rain'].includes(w)}
-function waterField(){for(let i=0;i<capacity();i++)if(S.field[i]?.at===null)water(i)}
+function waterField(){for(let i=0;i<capacity();i++)if(thirsty(S.field[i]))water(i)}
 const goodsPlus={
  trout:['Rainbow trout',22],goldfish:['Sunfish',30],starfish:['Starfin',88],shell:['Shell',9],wood:['Timber',6],mushroom:['Forest mushroom',12],rock:['Stone',6],crystal:['Crystal',36],treasure:['Treasure',55],jam:['Blueberry jam',105],cheese:['Farm cheese',68],juice:['Apple juice',39],pie:['Pumpkin pie',119]
 };
@@ -172,7 +287,7 @@ const lakeFish={
  trout:{min:22,range:40,pace:20,cycle:2.95,where:'All spots · Any time'},
  goldfish:{min:12,range:19,pace:23,cycle:3.7,where:'Lilies or reeds · Daylight'},
  starfish:{min:44,range:49,pace:17,cycle:2.2,where:'All spots · Every few catches'},
- koi:{name:'Petal koi',value:44,min:23,range:34,pace:21,cycle:3.4,spot:0,seasons:[0,1],hours:[6,14],where:'Spring or summer · 6 AM to 2 PM'},
+ koi:{name:'Petal koi',value:44,min:23,range:34,pace:21,cycle:3.4,spot:0,seasons:[0,1],hours:[7,14],where:'Spring or summer · 7 AM to 2 PM'},
  bass:{name:'Largemouth bass',value:42,min:26,range:36,pace:19,cycle:2.4,spot:2,seasons:[1],hours:[7,20],skies:['sun','breeze','bow'],where:'Summer · 7 AM to 8 PM · Clear, breezy or rainbow'},
  catfish:{name:'Blue catfish',value:55,min:34,range:51,pace:17,cycle:3.6,spot:1,night:true,where:'All seasons · Sunset to sunrise'},
  perch:{name:'Yellow perch',value:40,min:14,range:24,pace:23,cycle:2.8,spot:2,skies:['mist','rain','showers','storm','snow','flurry'],where:'Mist, rain, storms or snow · Any time'},
@@ -180,10 +295,10 @@ const lakeFish={
  carp:{name:'Mirror carp',value:48,min:28,range:50,pace:19,cycle:3.3,spot:0,seasons:[0,2],hours:[14,22],where:'Spring or autumn · 2 PM to 10 PM'},
  whitefish:{name:'Lake whitefish',value:46,min:18,range:33,pace:21,cycle:3,spot:0,seasons:[3],hours:[7,17],where:'Winter · 7 AM to 5 PM'},
  pike:{name:'Northern pike',value:68,min:43,range:55,pace:16,cycle:2.15,spot:2,seasons:[3],skies:['snow','flurry','mist'],where:'Winter · Snow or mist'},
- bloom:{name:'Bloom Queen',value:180,min:68,range:41,pace:15,cycle:2.65,spot:0,legend:true,seasons:[0],hours:[6,12],skies:['mist','showers','rain'],where:'Spring · Mist or rain · 6 AM to noon'},
+ bloom:{name:'Bloom Queen',value:180,min:68,range:41,pace:15,cycle:2.65,spot:0,legend:true,seasons:[0],hours:[7,12],skies:['mist','showers','rain'],where:'Spring · Mist or rain · 7 AM to noon'},
  thunderfin:{name:'Thunderfin',value:220,min:82,range:44,pace:15,cycle:1.85,spot:1,legend:true,seasons:[1],hours:[12,17],skies:['storm'],where:'Summer · Thunderstorm · Noon to 5 PM'},
  emberhart:{name:'Emberhart',value:195,min:73,range:46,pace:14,cycle:2.9,spot:2,legend:true,seasons:[2],hours:[16,22],skies:['breeze'],where:'Autumn · Breezy · 4 PM to 10 PM'},
- aurora:{name:'Aurora Crown',value:240,min:90,range:40,pace:15,cycle:2.1,spot:1,legend:true,seasons:[3],hours:[17,24],skies:['snow','flurry'],where:'Winter · Snow · 5 PM to midnight'}
+ aurora:{name:'Aurora Crown',value:240,min:90,range:40,pace:15,cycle:2.1,spot:1,legend:true,seasons:[3],hours:[17,22],skies:['snow','flurry'],where:'Winter · Snow · 5 PM to 10 PM'}
 };
 const speciesIds=Object.keys(lakeFish),legends=speciesIds.filter(k=>lakeFish[k].legend);
 for(const [id,f] of Object.entries(lakeFish))if(f.name)goods[id]={name:f.name,value:f.value};
@@ -206,8 +321,8 @@ function nextLegend(id){
  const f=lakeFish[id];
  for(let day=S.day;day<=S.day+56;day++){
   const d=dateInfo(day);if(d.index!==f.seasons[0]||S.legendYears[id]===d.year)continue;
-  const start=X(f.hours[0]*60,day===S.day?S.minute:0);
-  for(let m=start;m<f.hours[1]*60;m=F(m/15)*15+15){
+  const start=X(wakeMinute,f.hours[0]*60,day===S.day?S.minute:0);
+  for(let m=start;m<M(bedMinute,f.hours[1]*60);m=F(m/15)*15+15){
    if(fishActive(id,f.spot,day,m))return {day,minute:m}
   }
  }
@@ -237,7 +352,7 @@ const recipeBook={
 };
 const projects={
  mill:['Restore the mill',2,70,{wood:4,rock:4},'Make cheese and jam. Your kitchen can make pie and juice.'],
- glass:['Build a greenhouse',4,165,{wood:6,crystal:1},'Grow a free basket of crops every morning, even in winter.'],
+ glass:['Build a greenhouse',4,165,{wood:6,crystal:1},'Grow a basket of three crops with automatic watering, even in winter.'],
  combine:['Buy a combine',7,525,{rock:6,crystal:2},'Collect ripe field crops automatically. Switch it off any time.'],
  belt:['Packing line',5,190,{wood:4,rock:4},'Pack finished recipes straight into your bag.']
 };
@@ -332,12 +447,12 @@ function buyRod(){let c=rodCost();if(!c||S.coins<c)return false;S.rod++;S.coins-
 function stocked(list){return Object.entries(list).every(([k,n])=>count(k)>=n)}
 function spend(list){for(let [k,n] of Object.entries(list))add(k,-n)}
 function canBuildProject(k){
- let p=projects[k];return !!p&&!S.machines[k]&&S.level>=p[1]&&S.coins>=p[2]&&stocked(p[3])&&(k!=='belt'||S.machines.mill)&&(k!=='combine'||S.tool>=3)
+ let p=projects[k];return S.restore>=3&&!!p&&!S.machines[k]&&S.level>=p[1]&&S.coins>=p[2]&&stocked(p[3])&&(k!=='belt'||S.machines.mill)&&(k!=='combine'||S.tool>=3)
 }
 function install(k){
  if(!canBuildProject(k))return false;
  let [,l,cost,m]=projects[k];S.coins-=cost;spend(m);S.machines[k]=true;
- if(k==='glass')S.nextGlass=S.day+1;gain(15);return true
+ if(k==='glass')sowBasket();gain(15);return true
 }
 function beginRecipe(id){
  if(!recipeBook[id]||S.batch||(!S.machines.mill&&['jam','cheese'].includes(id)))return false;
@@ -348,9 +463,10 @@ function takeRecipe(){
  let b=S.batch;if(!b||S.elapsed<b.ready)return false;
  S.batch=null;add(b.id);inc('made');gain(8);return b.id
 }
+function sowBasket(){S.glassSeed=S.underGlass;S.nextGlass=S.day+growTime(S.glassSeed)}
 function pickGlass(){
  if(!S.glassReady||!S.machines.glass)return false;
- let id=S.glassSeed;add(id,3);S.glassReady=false;S.nextGlass=S.day+1;gain(6);return id
+ let id=S.glassSeed;add(id,3);S.glassReady=false;sowBasket();gain(6);return id
 }
 function wear(k){
  if(k==='pup'){S.furn.pup=S.furn.pup===1?2:1;petDefaults(S);return true}
@@ -362,11 +478,11 @@ function wear(k){
 }
 function pet(k){
  if(k==='pup'&&S.companions.pup)return !!tendPet(k,'pet');
- if(!Object.hasOwn(animals,k)||(k==='sheep'&&!S.barn)||S.datePet[k]===S.day)return false;
+ if(!hasAnimal(k)||S.datePet[k]===S.day)return false;
  S.datePet[k]=S.day;S.bond[k]=(S.bond[k]||0)+1;gain(3);if(S.bond[k]%3===0)S.coins+=15;return true
 }
 function helpStory(i){
- if(!story[i]||S.place!==3+i||S.stories[i]||S.friends[i]<1||!stocked(story[i][2]))return false;
+ if(!knows(i)||!story[i]||S.place!==3+i||S.stories[i]||S.friends[i]<1||!stocked(story[i][2]))return false;
  spend(story[i][2]);S.stories[i]=1;S.friends[i]++;S.coins+=55;gain(16);return true
 }
 function findFair(i){
@@ -394,11 +510,11 @@ function routine(force=false){
    if(n){S.autoCount+=n;S.lastRun=S.elapsed;inc('autoLoads');checkQuest()}
   }
   if(S.machines.belt&&S.packing&&takeRecipe())checkQuest();
-  if(S.machines.glass&&!S.glassReady&&S.day>=S.nextGlass){S.glassReady=true;S.glassSeed=S.underGlass}
+  if(S.machines.glass&&!S.glassReady&&S.day>=S.nextGlass){S.glassReady=true}
  }
 }
 
-const SAVE='pennybrook.farm.1';
+
 // Pet progress is earned in the game. Missing a day never takes anything away.
 const species=[
  ['Puppy','Dog'],['Kitten','Cat'],['Bunny','Rabbit'],['Foal','Pony']
@@ -479,18 +595,16 @@ function unlockWear(id,k=S.lead){
  return id==='plain'||id==='flower'&&S.bond[k]>=4||id==='star'&&S.bond[k]>=8||id==='ribbon'&&S.petStory>=3
 }
 function welcomeLittle(k,name){
- if(!Object.hasOwn(barnBabies,k)||S.little[k]||!S.bond[k]||(k==='sheep'&&!S.barn))return false;
+ if(!Object.hasOwn(barnBabies,k)||S.little[k]||!S.bond[k]||!hasAnimal(k))return false;
  S.little[k]={name:petName(name,barnBabies[k].name),born:S.day,count:0,last:0};return true
 }
 function littleGrown(k){return S.little[k]?.count>=3}
 function raiseLittle(k){
- let b=S.little[k];if(!b||b.last===S.day||!Object.hasOwn(barnBabies,k)||k==='sheep'&&!S.barn)return '';
+ let b=S.little[k];if(!b||b.last===S.day||!Object.hasOwn(barnBabies,k)||!hasAnimal(k)||littleGrown(k))return '';
  b.last=S.day;
- if(littleGrown(k)){
-  const item=animals[k].item;add(item);inc('produce');gain(3);return b.name+' gave you '+goods[item].name.toLowerCase()+'!'
- }
+
  b.count++;gain(4);
- if(littleGrown(k)){inc('raised');return b.name+' grew up! Come back tomorrow for a gift.'}
+ if(littleGrown(k)){inc('raised');return b.name+' grew up! Play its barn game for an extra item.'}
  return b.name+' '+barnBabies[k].habit+'!'
 }
 // Each chapter has a start, a playable scene and a return visit. No clock deadline.
@@ -506,14 +620,15 @@ const pawQuests=[
  ['The secret of the cove','treasure',4,'A ranger badge was hidden inside. Take it to Finn to hear the story.','Show Finn the badge']
 ];
 function pawNext(){return pawQuests[S.petStory]}
-function pawDestination(){return buddy()&&!S.resting?pawNext()?.[2]:undefined}
+function pawReady(){return S.petStory<3?knows(0):S.petStory<6?hasAnimal('hen'):knows(1)}
+function pawDestination(){return buddy()&&!S.resting&&pawReady()?pawNext()?.[2]:undefined}
 function finishPawStep(expected,solved=false){
- if(expected!==S.petStory||!pawNext()||pawDestination()!==S.place||expected%3===1&&!solved)return false;
+ if(!pawReady()||expected!==S.petStory||!pawNext()||pawDestination()!==S.place||expected%3===1&&!solved)return false;
  S.petStory++;
  if(S.petStory%3===0){
   inc('pawTales');S.coins+=30;S.bond[S.lead]+=2;gain(10);
   if(S.petStory===3){buddy().wear='ribbon';S.friends[0]++}
-  if(S.petStory===6){add('egg',3);S.bond.hen=(S.bond.hen||0)+1}
+  if(S.petStory===6){S.coins+=36;S.bond.hen=(S.bond.hen||0)+1}
   if(S.petStory===9){S.friends[1]++;add('treasure')}
  }
  return true
@@ -602,30 +717,46 @@ function applyPlan(plan){
 }
 
 function newFarm(){
- let s={version:1,coins:120,xp:5,level:1,day:1,minute:480,elapsed:0,house:0,land:0,tool:0,barn:0,paint:0,look:0,quest:0,stats:{},friends:[0,0,0],orders:[0,0,0],pack:{},feed:{hen:null,cow:null,sheep:null},field:Array(24).fill(null),seed:'carrot',calm:false,slow:false,apple:0};
- ['carrot','tomato','corn','carrot','corn','carrot',null,'tomato',null,'tomato','carrot',null].forEach((id,i)=>{
-  if(id)s.field[i]={id,at:[5,9].includes(i)?null:0}
- });
+ let s={version:1,daily:1,restore:0,intro:'letter',known:[false,false,false],coins:20,xp:0,level:1,day:1,minute:wakeMinute,elapsed:0,house:0,land:0,tool:0,barn:0,paint:0,look:0,quest:0,stats:{},friends:[0,0,0],orders:[0,0,0],pack:{},feed:{hen:null,cow:null,sheep:null},field:Array(24).fill(null),seed:'carrot',calm:false,slow:false,apple:0};
+
  return initChanges(s)
 }
 let canSave=true;
+// Farm slots have independent storage keys so trying the story never clears a farm.
+const farmKeys=['pennybrook.farm.1','pennybrook.farm.2'],slotKey='pennybrook.selected';
+let activeSlot=0;
+try{activeSlot=localStorage.getItem(slotKey)==='1'?1:0}catch{}
+const SAVE=farmKeys[activeSlot];
+function storedFarm(i){
+ const raw=localStorage.getItem(farmKeys[i]);
+ if(raw===null)return null;
+ const farm=JSON.parse(raw);
+ if(farm?.version!==1||farm.field?.length!==24||!Object.hasOwn(crops,farm.seed))throw Error('Unreadable farm');
+ return farm
+}
 function readFarm(){
- try{let s=JSON.parse(localStorage.getItem(SAVE));if(s?.version===1&&s.field?.length===24&&s.seed in crops){s.orders??=[0,0,0];return initChanges(s)}}catch{canSave=false}
+ try{
+  let s=storedFarm(activeSlot);
+  if(s){s.orders??=[0,0,0];return initChanges(s)}
+ }catch{canSave=false}
  return newFarm()
 }
+
+
 neighbours[0].asks.push(['apple',2,'Apple turnovers are on the menu!'],['cherry',2,'Would you bring cherries for a tart?']);
 neighbours[1].asks.push(['pear',2,'I need pears for our trail picnic.'],['orange',2,'Can you bring oranges for the hikers?']);
 neighbours[2].asks.push(['peach',2,'I need fresh peaches for my painting.'],['plum',2,'I want to paint a bowl of plums.']);
 let S=readFarm(),msgs=[];
 function save(){
+ if(!canSave)return;
  try{localStorage.setItem(SAVE,JSON.stringify(S));canSave=true}catch{canSave=false}
 }
 function value(k){return S.stats[k]||0}
 function inc(k,n=1){S.stats[k]=value(k)+n}
 function count(id){return S.pack[id]||0}
 function add(id,n=1){S.pack[id]=count(id)+n;if(n>0)S.found[id]=true}
-function capacity(){return [12,15,18,24][S.land]}
-function nextXP(){return 20+(S.level-1)*15}
+function capacity(){return S.restore===0?4:S.restore<3?8:[12,15,18,24][S.land]}
+function nextXP(){return S.oldGoals?20+(S.level-1)*15:35+(S.level-1)*20}
 function gain(n){
  S.xp+=n;
  while(S.xp>=nextXP()){
@@ -635,46 +766,23 @@ function gain(n){
  }
 }
 function checkQuest(){
+ const tasks=farmGoals();
  while(tasks[S.quest]){
   let [k,n,,,id,prize]=tasks[S.quest];if((S[k]??value(k))<n)break;
   S.quest++;S.coins+=prize;gain(5);msgs.push('Goal complete! +'+prize+' coins')
  }
 }
 function currentGoal(){
+ const tasks=farmGoals();
  if(S.quest<tasks.length)return tasks[S.quest];
  return ['order',Math.ceil((value('order')+1)/5)*5,'Neighbourhood hero','Every five extra deliveries earns you a bonus of 100 coins.','friends',100]
 }
-function advance(dt){
- const minutes=dt*(S.slow?2:5),span=wetSpan(S.day);
- if(span&&S.minute<span[1]&&S.minute+minutes>=span[0])waterField();
- S.elapsed+=dt;S.minute+=dt*(S.slow?2:5);
- while(S.minute>=1440){S.day++;S.minute-=1440}
- routine()
-}
-function sleepUntilDawn(){
- const time=(1440-S.minute+420)/(S.slow?2:5);
- advance(time);S.minute=420;
- for(let p of S.field)if(p&&p.at!==null)p.at=0;
- for(let k in S.feed)if(S.feed[k]!==null)S.feed[k]=0;
- routine(true)
-}
-function ripe(p){return p&&p.at!==null&&p.at<=S.elapsed}
-function waitFor(at){return X(0,Math.ceil(at-S.elapsed))}
-function rowOf(i){return i<12?F(i/4):i<18?(i-12)%3:3}
-function plant(i){
- if(S.field[i]||i>=capacity())return false;
- let id=S.seed,g=crops[id];if(!g||(!(S.bulbs[id]>0)&&S.coins<g.cost)||g.level>S.level)return false;
- if(S.bulbs[id]>0)S.bulbs[id]--;else S.coins-=g.cost;S.field[i]={id,at:null};inc('plant');if(S.tool>=2||raining())water(i);return true
-}
-function water(i){
- let p=S.field[i];if(!p||p.at!==null)return false;
- p.duration=Math.ceil(growTime(p.id)*(p.established?.7:1));p.at=S.elapsed+p.duration;inc('water');return true
-}
+
 function harvest(i){
  let p=S.field[i];if(!ripe(p))return false;
  add(p.id);inc(p.id);inc('picked');gain(crops[p.id].xp);S.field[i]=null;
  if(p.id==='berry'){
-  S.field[i]={id:p.id,established:true,at:null};
+  S.field[i]=cropStart(p.id,true);
   if(S.tool>=2||raining())water(i)
  }
  return true
@@ -685,7 +793,7 @@ function sell(id,qty){
 }
 // A job is bound to a ready batch. Leaving the barn never spends that batch.
 function barnReady(id){
- return !!animals[id]&&(id!=='sheep'||S.barn>0)&&S.feed[id]!=null&&waitFor(S.feed[id])===0
+ return hasAnimal(id)&&S.feed[id]!=null&&S.feed[id]<=S.day
 }
 function newTask(id){
  const order=[0,1,2,3,4,5];
@@ -721,32 +829,42 @@ function barnMove(t,n,first=false){
 function taskStars(t){
  return t.id==='sheep'?(t.strokes<=3?3:t.strokes<=5?2:1):t.misses===0?3:t.misses<=2?2:1
 }
+// Only a completed game may turn a feed batch into goods.
 function finishTask(t){
  if(!t||taskCount(t)!==taskTotal(t.id)||S.chores[t.id]!==t||!barnReady(t.id))return false;
  const id=t.id,item=animals[id].item,base=S.barn>=2?2:1;
- const stars=taskStars(t);
- if(!care(id))return false;
- const bonus=stars===3?1:0;
- if(bonus){add(item);inc('produce')}
- gain(stars*2);inc('chores');inc('job'+id);
+ const stars=taskStars(t),bonus=(stars===3?1:0)+(littleGrown(id)?1:0),amount=base+bonus;
+ S.feed[id]=S.barn>=3?S.day+1:null;delete S.chores[id];
+ add(item,amount);inc('produce',amount);
+ const xp=5*base+stars*2;
+ gain(xp);inc('chores');inc('job'+id);
  S.barnBest[id]=X(S.barnBest[id]||0,stars);
- return {id,item,stars,amount:base+bonus,bonus,xp:5*base+stars*2}
+ return {id,item,stars,amount,bonus,xp}
+}
+function care(id){
+ if(!hasAnimal(id)||S.feed[id]!==null)return false;
+ S.feed[id]=S.day+1;inc('care');gain(2);
+ return animals[id].name+' is fed for tonight!'
+}
+function guestJob(i){
+ if(i<0||i>1||S.place!==3+i||!knows(i)||S.helpers[i]===S.day)return null;
+ return S.visitingJobs[i]??=newTask(i?'cow':'hen')
+}
+function helpOut(i,t){
+ if(!neighbours[i]||S.place!==3+i||!knows(i)||S.helpers[i]===S.day)return false;
+ if(i!==2&&(!t||t!==S.visitingJobs[i]||taskCount(t)!==taskTotal(t.id)))return false;
+ S.helpers[i]=S.day;delete S.visitingJobs[i];
+ add(['egg','milk','apple'][i]);gain(4);inc('favours');return true
 }
 
-function care(id){
- const a=animals[id];if(!a||(id==='sheep'&&!S.barn))return false;
- if(S.feed[id]===null){
-  S.feed[id]=S.elapsed+a.time/(S.barn>=3?2:1);inc('care');gain(2);return 'Fed '+a.name+'!'
- }
- if(waitFor(S.feed[id]))return false;
- const n=S.barn>=2?2:1;add(a.item,n);inc('produce',n);gain(5*n);S.feed[id]=null;delete S.chores[id];return '+'+n+' '+goods[a.item].name
-}
+
 function request(i){
  let j=S.friends[i];
  let [id,n,say]=neighbours[i].asks[S.orders[i]];
  return {id,n,say,pay:salePrice(id)*n+10+M(j,10)*2}
 }
 function deliver(i){
+ if(!knows(i)||S.place!==i+3)return false;
  let {id,n,pay}=request(i);if(count(id)<n)return false;
  add(id,-n);S.coins+=pay;S.friends[i]++;inc('order');gain(12);
  const arr=neighbours[i].asks;
@@ -754,10 +872,10 @@ function deliver(i){
   let next=(S.orders[i]+j)%arr.length,g=arr[next][0];
   if((!fruits[g]||count(g)>=arr[next][1])&&(goods[g].level||1)<=S.level&&(g!=='wool'||S.barn)){S.orders[i]=next;break}
  }
- if(S.quest>=tasks.length&&value('order')%5===0){S.coins+=100;msgs.push('Neighbourhood hero! +100 coins')}
+ if(S.quest>=farmGoals().length&&value('order')%5===0){S.coins+=100;msgs.push('Neighbourhood hero! +100 coins')}
  return pay
 }
 function build(k){
- let d=plans[k]?.[S[k]];if(!d||S.level<d[2]||S.coins<d[1])return false;
+ let d=plans[k]?.[S[k]];if(!canUpgrade(k)||!d||S.level<d[2]||S.coins<d[1])return false;
  S.coins-=d[1];S[k]++;inc('built');gain(10);return true
 }

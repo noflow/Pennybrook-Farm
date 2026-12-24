@@ -10,7 +10,7 @@ function resize(){
  layout(R(top/scale),R(base/scale));landscape();syncBeds();frame()
 }
 function layout(top,base){
- const narrow=W<367,mid=R(W*.5),cols=S.land>=2?6:S.land?5:4,rows=S.land===3?4:3,room=base-top;
+ const narrow=W<367,mid=R(W*.5),cols=S.restore===0?2:S.land>=2?6:S.land?5:4,rows=S.restore<3?2:S.land===3?4:3,room=base-top;
  const tw=F(narrow?M(42,(W-38)/cols):M(41,(W-227)/cols, W*.366/4));
  const th=F(narrow?M(34,(room-165)/rows,tw*.97):M(31,(room-111)/rows,tw*1.09));
  let fw=tw*cols,fh=th*rows,fx0=mid-F(fw/2);
@@ -32,7 +32,7 @@ function layout(top,base){
  if(S.place===1&&S.yard)yardLayout();
  plots=[];fx=[];
  for(let i=0;i<capacity();i++){
-  let col=i%4,row=rowOf(i);
+  let col=i%(S.restore===0?2:4),row=rowOf(i);
   if(i>=12)col=i<15?4:i<18?5:i-18;
   plots.push({i,x:L.fx0+col*L.tw+F(L.tw/2),y:L.fy+row*L.th+F(L.th/2)})
  }
@@ -40,17 +40,18 @@ function layout(top,base){
 
 function stockMarkup(){
  let {penX:x,penY:y,pw,ph,narrow}=L;
+ if(!hasAnimal('hen'))return '';
  let out=barnAwning();
- const ids=S.barn?['sheep','cow','hen']:['cow','hen'];
+ const ids=['sheep','cow','hen'].filter(hasAnimal);
  for(let id of ids){
   let hen=id==='hen',sheep=id==='sheep';
-  let w=pw*(hen?.31:sheep?.37:S.barn?.435:.51),cx=x+pw*(hen?.247:sheep?.194:-.19),b=y+ph*(hen?.32:sheep?-.041:.235);
+  let w=pw*(hen?(ids.length===1?.52:.31):sheep?.37:S.barn?.435:.51),cx=x+pw*(ids.length===1?0:hen?.247:sheep?.194:-.19),b=y+ph*(hen?.32:sheep?-.041:.235);
   let delay=hen?1.2:sheep?.41:0;
   const sleep=daylight()<.26,shelter=raining()||snowed();
   if(shelter){b-=ph*.14;w*=.88}
   if(sleep)out+=group(cx+w*.21,b-w*.83,'<text class="nightZ" fill="white" stroke="#374364" stroke-width=".46" font-size="10" font-weight="bold">z</text>');
   out+=pasture(id,w,cx,b,delay,shelter,sleep)+pastureChild(id,cx,b,w);
-  if(S.feed[id]!==null&&!waitFor(S.feed[id])){
+  if(barnReady(id)){
    let a=b-w-8;
    out+=group(cx,a,'<g class="float">'+ellipse(0,0,8.5,8.5,'#874316')+ellipse(0,-.5,7.7,7.7,'#fff9d9')+art(animals[id].item,0,5,11,11)+'</g>')
   }
@@ -70,7 +71,7 @@ function skyOverlay(){
  const windows=[[[.257,.626],[.69,.632]],[[.27,.65],[.64,.65]],[[.33,.434],[.60,.414]],[[.397,.474],[.55,.468]]][S.house];
  for(let [u,v] of windows)out+=glow(x+(u-.5)*w,y-h*(1-v),w*.12);
   if(S.yard)for(const p of S.yard.items)if(p.k==="lamp"){let a=yardBox(L.grid,p);out+=glow(a.x+a.h*.1,a.b-a.h*.685,a.h*.76)}
- out+=glow(bx-.11*b,by-.51*b,b*.119);
+ if(hasAnimal('hen'))out+=glow(bx-.11*b,by-.51*b,b*.119);
  }else if(S.place===0){
   townPlan().forEach(([xx,yy])=>{out+=glow(xx,yy-20,16)+glow(xx-21,yy-28,9)})
  }else if(S.place>=3&&S.place<=5){
@@ -98,7 +99,7 @@ function daylight(){
 function cropMarkup({i,x,y}){
  const p=S.field[i],{tw,th}=L,size=M(tw*.95,th*1.08);let out='';
  if(!p)return group(x,y,ellipse(0,0,size*.26,size*.26,'#542710',.38)+path('M0 -4.4 V4.4 M-4.4 0 H4.4','none','stroke="#ffe7ac" stroke-width="2.55" stroke-linecap="round"'));
- const level=stageOf(p),thirst=p.at===null,g=progressOf(p);
+ const level=stageOf(p),thirst=thirsty(p),g=M(1,progressOf(p)+(thirst?0:.5/p.need));
  if(level===0){
   out=shadow(-1,2,size*.43,3);
   const colour={carrot:'#edbd7c',pumpkin:'#fff1ba',tomato:'#fce69f',corn:'#ffc126'}[p.id];
@@ -113,12 +114,12 @@ function cropMarkup({i,x,y}){
  }
  if(thirst)out+='<g class="float">'+art('drop',size*.27,-size*.007,size*.389,size*.448)+'</g>';
  else if(level===4)out+=star(size*.34,-size*.32,size*.116,i*.47);
- else out+=rect(-size*.35,th*.31,size*.7,3,1.5,'#51331c')+rect(-size*.35+.5,th*.31+.45,X(2,(size*.7-1)*g),2,1,'#aef049');
+ else out+=group(size*.295,-size*.283,ellipse(0,0,4.3,4.3,'#168469')+path('M-2 0l1.4 1.6L2.2 -1.7','none','stroke="#fffede" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"'))+rect(-size*.35,th*.31,size*.7,3,1.5,'#51331c')+rect(-size*.35+.5,th*.31+.45,X(2,(size*.7-1)*g),2,1,'#aef049');
  return group(x,y,out)
 }
 // Only refresh the weather layers on a change of conditions, not every frame.
 function sceneKey(){
- return [S.day,S.place,S.lead,S.resting,S.petStory,S.digDay,sky(),daylight()<.26,Math.floor(S.minute/180),S.fish?waitFor(S.fish.at)>0?'cast':'bite':'',S.batch&&S.place===10?waitFor(S.batch.ready)>0?'work':'ready':'',S.glassReady,S.machines.combine&&S.auto&&S.elapsed-(S.lastRun??-20)<3].join(':')
+ return [S.day,S.place,S.restore,S.metCount,S.lead,S.resting,S.petStory,S.digDay,sky(),daylight()<.26,Math.floor(S.minute/180),S.fish?waitFor(S.fish.at)>0?'cast':'bite':'',S.batch&&S.place===10?waitFor(S.batch.ready)>0?'work':'ready':'',S.glassReady,S.machines.combine&&S.auto&&S.elapsed-(S.lastRun??-20)<3].join(':')
 }
 function snowed(){return sky()==='snow'||sky()==='flurry'}
 function waterGleam(x,y,w,n,depth=w*.74){
@@ -146,9 +147,10 @@ function snowCaps(){
  const depth=snowed()?1.2+Math.min(2,S.minute/440):1.7;
  const cap=(d)=>path(d,'none','stroke="#c3def6" stroke-width="'+(depth+1.3)+'" stroke-linecap="round" stroke-linejoin="round"')+path(d,'none','stroke="#fff" stroke-width="'+depth+'" stroke-linecap="round" stroke-linejoin="round"');
  for(let [x,y,w,h] of [[house,hy,homeW,homeH],[bx,by,barnW,barnW*.9]]){
+  if(x===bx&&!hasAnimal('hen'))continue;
   out+=cap('M'+(x-w*.39)+' '+(y-h*.574)+' L'+(x-w*.07)+' '+(y-h*.907)+' L'+(x+w*.23)+' '+(y-h*.804))
  }
- for(let j=0;j<7;j++)out+=ellipse(penX+pw*(j/6-.5),penY+ph*.5-9,pw*.076,depth*.43,'#f5fcff');
+ if(hasAnimal('hen'))for(let j=0;j<7;j++)out+=ellipse(penX+pw*(j/6-.5),penY+ph*.5-9,pw*.076,depth*.43,'#f5fcff');
  return out
 }
 function atmosphere(){
@@ -243,7 +245,7 @@ function buddySpot(){
  return best||{x:mid,b:base-7,w:minW}
 }
 function companionView(){
- const visit=!buddy()&&S.place===1;
+ const visit=!buddy()&&S.place===1&&S.restore>0;
  if(!visit&&!petIsHere())return '';
  let {x,b,w}=buddySpot();
  const k=visit?'pup':S.lead,p=buddy(),target=visit?'adoption':'myPet';
@@ -307,7 +309,7 @@ function landscape(){
 
 
  sceneStamp=sceneKey();lastLight=lastAnimal=lastField='';lastGardenTick=-1;fx=[];
- screenCanvas.setAttribute('aria-label',places[S.place].name+'. Tap the place name for Quick travel or open Map.');
+ screenCanvas.setAttribute('aria-label',placeName(S.place)+'. Tap the place name for Quick travel or open Map.');
  bedsLayout='';syncBeds()
 }
 function bubble(x,y,id){if(!S.calm)fx.push({x,y,id,start:S.elapsed})}
@@ -317,9 +319,9 @@ function frame(force=false){
  screenCanvas.classList.toggle('calm',S.calm);
  if(S.place===1&&(force||F(S.elapsed*4)!==lastGardenTick||penClock()!==lastPen)){
   lastGardenTick=F(S.elapsed*4);
-  let mark=S.field.map(p=>!p?'_':p.id+(p.at===null?'d':waitFor(p.at))+'-'+stageOf(p)).join('/');
+  let mark=S.field.map(p=>!p?'_':p.id+'-'+p.nights+'-'+p.waterDay+'-'+stageOf(p)).join('/');
   if(mark!==lastField){$('#garden').innerHTML=plots.map(cropMarkup).join('');lastField=mark;syncBeds()}
-  let state=Object.keys(S.feed).map(k=>S.feed[k]!==null&&!waitFor(S.feed[k])?'y':'n').join('');
+  let state=Object.keys(S.feed).map(k=>barnReady(k)?'y':'n').join('');
   if(state!==lastAnimal||penClock()!==lastPen){lastPen=penClock();$('#stock').innerHTML=stockMarkup();lastAnimal=state}
  }
  if(S.place===2&&force)$('#garden').innerHTML=groveMarkup();
@@ -378,7 +380,7 @@ function previewGlide(direction,shift){
   layer.innerHTML=drawing;
   const hint=document.createElement('div');
   hint.id='tripHint';hint.setAttribute('aria-hidden','true');
-  hint.innerHTML=icon(dest===1?'barn':dest===11?'house':places[dest].pic)+'<span>'+places[dest].name+'</span>';
+  hint.innerHTML=icon(dest===1?'barn':dest===11?'house':places[dest].pic)+'<span>'+placeName(dest)+'</span>';
   gameArea.append(hint);
   glide={direction,layer,tracking:true,animations:[],offset:0}
  }
@@ -409,7 +411,7 @@ function leaveScene(){
  return {layer,animations:[],tracking:false}
 }
 function moveTo(dest,direction=0){
- if(!Number.isInteger(dest)||dest<0||dest>=places.length||lakeGame.active||barnGame.active)return;
+ if(panel==='bedtime'||panel==='welcome'||!Number.isInteger(dest)||dest<0||dest>=places.length||lakeGame.active||barnGame.active)return;
  const from=S.place,offset=glide?.tracking&&glide.direction===direction?glide.offset:0;
  closePanel();stopGlide();drag=null;scrollSum=0;
  if(from===dest&&sceneStamp===sceneKey())return;
@@ -433,8 +435,8 @@ function scrollPlace(n){moveTo(stepPlace(n),n)}
 
 function doPlot(i){
  if(S.place!==1||i<0||i>=capacity())return;
- const p=S.field[i],mode=!p?'plant':ripe(p)?'pick':p.at===null?'water':'wait';
- if(mode==='wait'||p?.established&&mode==='water'){chosenPlot=i;openPanel('plantInfo');return}
+ const p=S.field[i],mode=!p?'plant':ripe(p)?'pick':thirsty(p)?'water':'wait';
+ if(mode==='wait'||p?.established&&mode==='water'&&S.tool<1){chosenPlot=i;openPanel('plantInfo');return}
  if(mode==='plant'&&!(S.bulbs[S.seed]>0)&&crops[S.seed].cost>S.coins){openPanel('seed');notice('Choose free carrots or sell some goods');return}
  let n=0;
  for(let q of plots){
@@ -444,7 +446,7 @@ function doPlot(i){
   if(mode==='plant'&&plant(q.i))n++;
   if(mode==='water'&&water(q.i)){bubble(q.x,q.y-8,'drop');n++}
  }
- const what=mode==='pick'?(n===1?'1 '+goods[p.id].name.toLowerCase():n+' crops')+' in your bag':mode==='water'?'Watered! Watch it grow':raining()?'The rain watered it!':S.tool>=2?'Planted and watered!':'Tap the blue drop to water';
+ const what=mode==='pick'?(n===1?'1 '+goods[p.id].name.toLowerCase():n+' crops')+' in your bag':mode==='water'?(fieldReport().dry?'Watered for today!':'Watered! Tap the clock to sleep.'):raining()?'The rain watered it!':S.tool>=2?'Planted and watered!':'Tap the blue drop to water';
  finish(what)
 }
 function tapWorld(x,y){
@@ -455,8 +457,8 @@ function tapWorld(x,y){
    let p=plots.find(q=>F((q.x-fx0)/tw)===F((x-fx0)/tw)&&F((q.y-fy)/th)===F((y-fy)/th));if(p)doPlot(p.i);return
   }
   if(S.yard&&!(x<W*(narrow?.165:.14)&&y<H*(narrow?.58:.37)))return;
-  if(Math.abs(x-mx)<shopW*.52&&y>=my-shopW*.91&&y<my+4)return actOn('townMarket');
-  if((Math.abs(x-bx)<barnW*.52&&y<by+4&&y>=by-barnW*.93)||(Math.abs(x-penX)<pw*.53&&Math.abs(y-penY)<ph*.84))return openPanel('barn');
+  if(S.restore>0&&Math.abs(x-mx)<shopW*.52&&y>=my-shopW*.91&&y<my+4)return actOn('townMarket');
+  if((Math.abs(x-bx)<barnW*.52&&y<by+4&&y>=by-barnW*.93)||(Math.abs(x-penX)<pw*.53&&Math.abs(y-penY)<ph*.84))return openPanel(hasAnimal('hen')?'barn':'rebuild');
   if(Math.abs(x-house)<homeW*.5&&y>hy-homeH&&y<hy+4)return moveTo(11);
   if(dateInfo().index!==3&&x<W*(narrow?.165:.14)&&y<H*(narrow?.58:.37)){
    if(waitFor(S.apple))return notice('More apples in '+waitFor(S.apple)+'s');

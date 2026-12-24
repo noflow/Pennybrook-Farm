@@ -624,3 +624,60 @@ nav .panel .icon,nav .panel.primary .icon{height:2.92em;width:2.92em}
  .quickPage .actions{margin-top:7px}
 }
 
+
+/* A letter from Gran, the day's work and the next morning. */
+#sheet.storyPage{width:min(93vw,28em);background:#fff1c6;border-radius:1.22em;box-shadow:0 6px #995423,0 10px #5c321daa,0 16px 40px #26090560}
+#sheet.storyPage::backdrop{background:#122e2c94;backdrop-filter:blur(4px)}
+#sheet.mustChoose #close{display:none}
+.storyPage .title{flex:none;color:#fff8d8;text-shadow:0 2px #114139;background:linear-gradient(#269f83,#126c5c);border-bottom-color:#704021;box-shadow:inset 0 4px #6ed1a7;padding:.34em .75em;min-height:3.2em}
+.storyPage h1{font-size:1.32em}
+.mustChoose .title{justify-content:center}
+.storyPage #close{color:#60351f;text-shadow:none}
+.storyPage .content{padding:0;background:linear-gradient(112deg,#fff8dc,#ffedbd)}
+.storyPage .paperStory{padding:.8em 1.18em 1.1em;margin:0}
+.paperStory h2{font-size:1.37em;letter-spacing:-.045em}
+.paperStory p{line-height:1.43;color:#613c21;font-weight:600;margin:.48em 0}
+.signature{color:#a44929;font-family:Georgia,serif;font-weight:700;font-style:italic;font-size:1.25em;display:flex;gap:.32em;align-items:center}
+.signature .icon{width:1.2em;height:1.2em}
+.postcard{display:block;width:100%;height:auto;border-bottom:3px solid #ab682d}
+.postTitle{color:#196956;font-size:.94em;display:flex;align-items:center;gap:.46em;margin:0 0 .5em}
+.postTitle .icon{width:1.84em;height:1.84em}
+.paperStory .act.good,.restoreCard .act.good{min-height:3.07em;background:linear-gradient(#28ab83,#0b735c);border-color:#0e4d41;color:#fffde5;box-shadow:inset 0 2px #7de5b2,inset 0 -4px #0c564c,0 2px #a26629;text-shadow:0 1px #235331}
+.restoreCard .act.good:disabled{background:#e9dcc0;color:#805d3f;border-color:#a8916a;box-shadow:inset 0 2px #fff8de,inset 0 -4px #c9b28f;text-shadow:none}
+.dayNotes{display:grid;gap:.36em;margin:.6em 0}
+.dayLine{display:flex;align-items:center;gap:.62em;padding:.38em .58em;border-radius:.84em;background:#fffbeb;border:1.5px solid #eac385;font-size:.94em;color:#65402e}
+.dayLine .icon{height:2.26em;width:2.26em}
+.helloArt{display:flex;align-items:flex-end;justify-content:center;position:relative;background:linear-gradient(#94dffd,#fffcc0 65%,#badc6c 65%,#8cb747);border:2px solid #d4954d;border-radius:1em;overflow:hidden;padding:.3em 0}
+.helloArt>.icon{width:9.8em;height:8.3em;filter:drop-shadow(0 4px 2px #73500c61)}
+.helloArt>.icon+.icon{margin-left:-2.2em;margin-right:-1em;width:6.8em;height:7em}
+.restoreLabel{font-size:.85em;margin:0 0 .6em;color:#216c52}
+.restoreCard>.info{margin-bottom:.64em}
+.stepCheck{display:flex;width:100%;align-items:center;text-align:left;gap:.54em;background:#fff0c6;border-radius:.7em;border:1.5px solid #d4a058;padding:.34em .54em;min-height:44px;margin-top:.36em}
+.stepCheck b{color:#865732;padding:.31em .45em;min-width:2.6em;text-align:center;border-radius:2em;background:#ffe094;font-size:.9em}
+.stepCheck .isDone{background:#c4eb9c;color:#176c4c}
+.stepCheck strong{margin-left:auto;font-size:1.45em;line-height:1}
+.repairTrail{display:flex;gap:.4em}
+.repairTrail>div{display:flex;align-items:center;flex-direction:column;border-radius:.73em;padding:.54em .16em;flex:1;color:#774f3c;background:#ffe0a4;gap:.25em;font-size:.84em}
+.repairTrail>div:not(.active) .icon{filter:grayscale(1);opacity:.64}
+.repairTrail .active{background:#d8eead;color:#3e642f}
+.repairTrail .icon{width:3.45em;height:3.45em}
+#clock.late{background:linear-gradient(#524880,#423871);color:#fff8de;text-shadow:none;box-shadow:inset 0 2px #958ad4,inset 0 -4px #352956,0 4px #703811}
+#clock.late small{color:#ffecb9}
+@media(max-width:370px){
+ .paperStory p{font-size:.94em}
+ .storyPage .paperStory{padding:.67em .9em .88em}
+ .actions .act{font-size:.925em}
+ .repairTrail>div{font-size:.77em}
+}
+@media(orientation:landscape) and (max-height:580px){
+ #sheet.storyPage{width:min(94vw,48em)}
+ .storyPage .content{display:flex;align-items:stretch}
+ .storyPage .postcard{position:sticky;top:0;height:auto;width:29%;flex:none;object-fit:cover;background:linear-gradient(#d0e9f5,#98cd47);border:none;align-self:stretch}
+ .storyPage .paperStory{padding:.58em .9em .86em;font-size:.94em;flex:1}
+ .storyPage .paperStory p{line-height:1.26;margin:.35em 0}
+ .storyPage .postTitle{display:none}
+ .storyPage .paperStory h2{font-size:1.16em}
+ .storyPage .title{min-height:2.6em}
+ .storyPage .signature{font-size:1.05em}
+ .storyPage .dayLine{padding:.17em .48em}
+}

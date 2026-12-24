@@ -185,7 +185,7 @@ function mapWeather(wide,c){
 let liveAtlas=null;
 function mapOfferKey(){
  let mask=0;
- for(let i=0;i<3;i++){const req=request(i);if(count(req.id)>=req.n)mask|=1<<i}
+ for(let i=0;i<3;i++){const req=request(i);if(knows(i)&&count(req.id)>=req.n)mask|=1<<i}
  return [S.day,mask,!!S.fish].join('/')
 }
 function mapSkyKey(c){return [c.d.index,c.weather,c.night>=.5,S.calm].join('/')}
@@ -247,7 +247,7 @@ function toolsHere(){
   case 7:case 8:case 9:middle=[['trail','Explore',places[S.place].pic],['go:10','Mill','mill']];break;
   case 10:middle=[['cook','Make','pie'],['garage','Build','toolbox']];break;
   case 11:middle=[['decorate','Decor','chair'],['cook','Cook','pie']];break;
-  default:middle=[['visit:'+(S.place-3),'Order','basket'],friends]
+  default:middle=[['visit:'+(S.place-3),stranger(S.place)?'Hello':'Order',stranger(S.place)?'heart':'basket'],friends]
  }
  return [bag,S.place===1?town:farm,...middle,map]
 }
@@ -270,14 +270,15 @@ function mapGlyph(){
 }
 sections.routes='Quick travel';
 function areaLabel(i){
+ if(stranger(i))return landmark(i-3);
  return ['Town','Farm','Orchard','Mia','Finn','Bea','Lake','Woods','Mine','Beach','Mill','Cottage'][i]
 }
 function travelBar(){
  const arrow=(dir)=>{
   const left=dir<0,dest=stepPlace(dir);
-  return '<button class="stepArea" data-do="step:'+dir+'" aria-label="'+(left?'Previous':'Next')+' area, '+places[dest].name+'" title="'+places[dest].name+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+(left?'M15 5l-7 7 7 7':'M9 5l7 7-7 7')+'" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>'
+  return '<button class="stepArea" data-do="step:'+dir+'" aria-label="'+(left?'Previous':'Next')+' area, '+placeName(dest)+'" title="'+placeName(dest)+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+(left?'M15 5l-7 7 7 7':'M9 5l7 7-7 7')+'" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>'
  };
- return arrow(-1)+'<button class="areaName" data-do="routes" aria-haspopup="dialog" aria-label="Quick travel from '+places[S.place].name+'">'+areaLabel(S.place)+'<svg aria-hidden="true" viewBox="0 0 16 10"><path d="M2 2l6 6 6-6" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>'+arrow(1)
+ return arrow(-1)+'<button class="areaName" data-do="routes" aria-haspopup="dialog" aria-label="Quick travel from '+placeName(S.place)+'">'+areaLabel(S.place)+'<svg aria-hidden="true" viewBox="0 0 16 10"><path d="M2 2l6 6 6-6" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>'+arrow(1)
 }
 function quickTravel(){
  const last=previousPlace(),here=S.place;
@@ -287,8 +288,8 @@ function quickTravel(){
   const clue=buddy()&&pawDestination()===i;
   const extra=clue?'Pet adventure':i===0&&dateInfo().date===7?'Festival':i===6&&S.fish?'Resume fishing':'';
   const current=i===here;
-  return '<button data-do="go:'+i+'" class="quickPlace zone'+(i>=6&&i<=9?2:i>=3&&i<=5?3:i===0||i===10?1:0)+'" aria-label="'+places[i].name+(current?', here':extra?', '+extra:'')+'"'+(current?' aria-current="location"':'')+'>'+
-  icon(images[i])+'<span>'+names[i]+'</span>'+(current?'<b>✓</b>':extra?'<b>'+icon(clue?'pawPrize':i===6?'rod':'fair')+'</b>':'')+'</button>'
+  return '<button data-do="go:'+i+'" class="quickPlace zone'+(i>=6&&i<=9?2:i>=3&&i<=5?3:i===0||i===10?1:0)+'" aria-label="'+placeName(i)+(current?', here':extra?', '+extra:'')+'"'+(current?' aria-current="location"':'')+'>'+
+  icon(stranger(i)?places[i].pic:images[i])+'<span>'+(stranger(i)?landmark(i-3):names[i])+'</span>'+(current?'<b>✓</b>':extra?'<b>'+icon(clue?'pawPrize':i===6?'rod':'fair')+'</b>':'')+'</button>'
  }).join('');
  const back=last===null?'':btn('backArea','Back to '+areaLabel(last));
  return '<div class="quickGrid">'+destinations+'</div>'+actions(back,btn('map',foldedMap()+'Full map',true,'good'))
@@ -353,8 +354,8 @@ function travelArt(plan,labelsOnly=false){
  const long=['Town','My farm','Orchard','Mia’s farm','Finn’s farm','Bea’s farm','Mirror Lake','Maple Woods','Crystal Mine','Sandy Cove','Mill Lane','Cottage'];
  for(const m of markers){
   const {place:id,x,y,w,h,cx,cy,label:n}=m,here=id===S.place;
-  const name=w>n*9.5?long[id]:tags[id],neighbour=id>=3&&id<=5;
-  const side=here||neighbour?1.56:0;
+  const name=stranger(id)?landmark(id-3):w>n*9.5?long[id]:tags[id],neighbour=id>=3&&id<=5;
+  const side=here||neighbour&&!stranger(id)?1.56:0;
   const pw=M(w-6,X(n*3.98,n*(name.length*.56+1.56+side))),ph=n*1.76;
   const x0=cx-pw*.5,y0=cy-ph*.5,tx=side?cx+n*.60:cx;
   s+=rect(x0,y0+n*.2,pw,ph,ph/2,'#36180e','opacity=".55"')+
@@ -363,11 +364,11 @@ function travelArt(plan,labelsOnly=false){
    words(tx,cy,name,n,here?cream:ink);
   if(here){
    s+=at(x0+n*.98,cy,n*.061,path('M0 11 Q-10 1 -9 -3 A9 9 0 1 1 9 -3 Q10 1 0 11Z','#ffd343',edge('#754324',1.5))+ellipse(0,-3,3.7,3.7,'#70351b'))
-  }else if(neighbour)s+=use(x0+n*.96,cy-.08*n,n*1.56,'face'+(id-2));
+  }else if(neighbour&&!stranger(id))s+=use(x0+n*.96,cy-.08*n,n*1.56,'face'+(id-2));
   let status='';
   if(id===6&&S.fish)status='Fishing in progress';
   if(id===0&&dateInfo().date===7)status='Festival today';
-  if(neighbour){const order=request(id-3);if(count(order.id)>=order.n)status='Order ready'}
+  if(neighbour&&knows(id-3)){const order=request(id-3);if(count(order.id)>=order.n)status='Order ready'}
   const paw=id===pawDestination(),dig=digReady()&&id===digPlace();
   if(paw||dig){
    const size=n*1.75;
@@ -378,7 +379,7 @@ function travelArt(plan,labelsOnly=false){
    let a=x0+pw-n*.14,b=y0+n*.12;
    s+=ellipse(a,b,n*.62,n*.62,'#e95428')+ellipse(a,b,n*.52,n*.52,'#fff595')+words(a,b,'!',n*.95,'#803820')
   }
-  zones('go:'+id,(here?'You are at ':'Travel to ')+places[id].name+'. '+places[id].tip+(status?'. '+status:''),x,y,w,h,here)
+  zones('go:'+id,(here?'You are at ':'Travel to ')+placeName(id)+'. '+places[id].tip+(status?'. '+status:''),x,y,w,h,here)
  }
  const links=[['friends','Friends','friends'],['journal','Book','trophy'],['forecast','Weather','forecastIcon'],['fairDay',dateInfo().date===7?'Fair today':'Fairs','fair']];
  const fw=(W-2*rim)/4,low=H-bottom,stack=fw<scale*115,fs=stack?M(bottom*.26,fw/5.9):M(bottom*.29,fw/7.9);
@@ -416,7 +417,7 @@ function weatherTip(day){
  return name+(span?' · '+(day===1?'Showers from ':'')+miniDate(span[0])+' to '+miniDate(span[1]):'')
 }
 function weatherSummary(){
- return actions(btn('close','Stay up'),btn('sleep','Sleep now',true,'good'))+box('<div class="info">'+skyIcons(sky())+'<div><h2>'+weatherNames[sky()]+' now</h2><p>Tomorrow · '+weatherTip(S.day+1)+'</p></div></div>'+actions(btn('forecast','Forecast'),btn('fairDay',dateInfo().date===7?'Festival today!':'Festivals')))
+ return box('<h2>Bedtime at 10 PM</h2>'+fieldTonight()+actions(btn('close','Stay up'),btn('sleep',icon('moon')+'Sleep until 7 AM',true,'good')))+box('<div class="info">'+skyIcons(sky())+'<div><h2>'+weatherNames[sky()]+' now</h2><p>Tomorrow · '+weatherTip(S.day+1)+'</p></div></div>'+actions(btn('forecast','Forecast'),btn('fairDay',dateInfo().date===7?'Festival today!':'Festivals')))
 }
 let riverTab=0;
 function fishGuide(){
@@ -460,12 +461,17 @@ function fishGuide(){
 function barnMenu(){
  const names={hen:'Find eggs',cow:'Milk',sheep:'Shear'};
  return actions(btn('petcare','Barn families'),hubButton())+balance('Food is free')+Object.entries(animals).map(([id,a])=>{
-  let at=S.feed[id],wait=at===null?0:waitFor(at),locked=id==='sheep'&&!S.barn,ready=barnReady(id),pending=S.chores[id];
-  const text=locked?'Adopt at level 3':(S.barn>=2?2:1)+' × '+goods[a.item].name+' · '+a.time/(S.barn>=3?2:1)+'s';
+  if(!hasAnimal(id)){
+   const why=S.restore<3?'Open the pasture first.':'Adopt at level 3.';
+   return id==='sheep'&&S.restore<3?'':row(id,a.name,'<p>'+why+'</p>',btn(S.restore<3?'rebuild':'cat:barn',S.restore<3?'Repairs':'Adopt'))
+  }
+  const fed=S.feed[id]!=null,ready=barnReady(id),pending=S.chores[id];
+  const text=ready?'Ready to play':fed?'Fed · Ready tomorrow':'Feed today to play tomorrow';
+  const count=(S.barn>=2?2:1)+(littleGrown(id)?1:0);
   const record=S.barnBest[id]?'<p class="barnRecord">Best · '+'★'.repeat(S.barnBest[id])+'</p>':'';
-  const primary=locked?btn('cat:barn','Adopt'):btn('care:'+id,at===null?'Feed':wait?wait+'s':pending?'Resume':names[id],!wait,ready?'good':'');
-  return box(info(id,a.name+' · '+a.kind,'<p>'+text+'</p>'+record)+actions(primary,locked?'':ready?btn('quick:'+id,'Quick collect'):btn('tryJob:'+id,'Practice')))
- }).join('')+'<p>Feed your animals, then play when they’re ready. Three stars earn one extra item. Practice is just for fun.</p>'+actions(btn('cat:barn','Barn upgrades'),btn('bag','Your bag'))
+  const primary=ready||!fed?btn('care:'+id,ready?(pending?'Resume':names[id]):'Feed',true,'good'):btn('time','Bedtime');
+  return box(info(id,a.name+' · '+a.kind,'<p>'+text+'</p><p>'+count+' × '+goods[a.item].name+'</p>'+record)+actions(primary,ready?'':btn('tryJob:'+id,'Practice')))
+ }).join('')+'<p>Finish each game to earn goods. Three stars add one extra item. Practice gives no rewards.</p>'+actions(btn('cat:barn','Barn upgrades'),btn('bag','Your bag'))
 }
 
 Object.assign(sections,{school:'Trick school',adoption:'Pet Centre',petName:'Name your friend',myPet:'My companion',petFamily:'My animals',tricks:'Tricks & ribbons',adventures:'Paw adventures',petGame:'Playtime',welcomePet:'Welcome home!',storyPrize:'Adventure complete!',petFind:'A hidden treasure'});
@@ -527,13 +533,13 @@ function petHub(){
  if(!buddy())return actions(hubButton());
  const k=S.lead,p=buddy(),adult=grown(k);
  const status=adult?'All grown up!':(petAge(k)<3?(3-petAge(k))+' more morning'+(petAge(k)===2?'':'s'):'')+(petAge(k)<3&&S.bond[k]<6?' and ':'')+(S.bond[k]<6?(6-S.bond[k])+' more heart'+(S.bond[k]===5?'':'s'):'')+' to grow up.';
- const q=pawNext();
+ const q=pawReady()?pawNext():null;
  return petStage(k,true)+'<div class="buddyDesc"><h2>'+p.name+'</h2><p>'+speciesLine(k)+'</p></div>'+
  '<div class="petSay" role="status">'+(petReaction||petThought())+'</div>'+petActionsHTML()+
  '<p class="growthNote">'+status+'</p>'+
- (S.resting?actions(btn('takePet','Travel together',true,'good')):row(q?q[1]:'pawPrize',q?q[0]:'Paw adventures','<p>'+(q?places[q[2]].name:'All three solved!')+'</p>',btn('adventures',q?'Go':'Album',true,'good')))+
+ (S.resting?actions(btn('takePet','Travel together',true,'good')):row(q?q[1]:'pawPrize',q?q[0]:'Paw adventures','<p>'+(q?placeName(q[2]):pawNext()?'Discover the next clue':'All three solved!')+'</p>',btn('adventures',pawNext()?'Go':'Album',true,'good')))+
  actions(btn('tricks','Tricks & ribbons'),btn('petFamily','My animals'))+
- (digReady()?row('treasure','Daily treasure','<p>'+places[digPlace()].name+'</p>',btn('seekGift',S.place===digPlace()?'Dig!':'Explore',true,'good')):'')+
+ (digReady()?row('treasure','Daily treasure','<p>'+placeName(digPlace())+'</p>',btn('seekGift',S.place===digPlace()?'Dig!':'Explore',true,'good')):'')+
  actions(btn('renamePet','Rename'),...(S.resting?[]:[btn('restPet','Stay home')]))+
  '<p>Each activity earns hearts once a day. A favourite earns two. You can always play again.</p>'
 }
@@ -547,17 +553,17 @@ function petCloset(){
  return petStage(k)+'<div class="petSay" role="status">'+(petReaction||'Choose a trick or a keepsake for '+p.name+'.')+'</div>'+
  actions(...['Hop','Bow','Twirl'].map((v,i)=>btn('doTrick:'+i,n>=[2,5,8][i]?v:v+' · '+[2,5,8][i]+' ♥',n>=[2,5,8][i],'good')))+
  actions(btn('lesson:3',n>=8?'Trick school · Memory game':'Trick school · 8 ♥',n>=8,'good'))+
- '<h2>Dress up</h2>'+ [['plain',petPic(k),'Just me',''],['flower','blossom','Cherry blossom','4 hearts'],['star','crystal','Crystal charm','8 hearts'],['ribbon','pawPrize','Paw ribbon','Find Mia’s glove']].map(([v,pic,name,hint])=>row(pic,name,unlockWear(v)?'':'<p>'+hint+'</p>',btn('adorn:'+v,p.wear===v?'On':unlockWear(v)?'Wear':'Locked',unlockWear(v)&&p.wear!==v,'good'))).join('')+actions(hubButton())
+ '<h2>Dress up</h2>'+ [['plain',petPic(k),'Just me',''],['flower','blossom','Cherry blossom','4 hearts'],['star','crystal','Crystal charm','8 hearts'],['ribbon','pawPrize','Paw ribbon','Find the lost glove']].map(([v,pic,name,hint])=>row(pic,name,unlockWear(v)?'':'<p>'+hint+'</p>',btn('adorn:'+v,p.wear===v?'On':unlockWear(v)?'Wear':'Locked',unlockWear(v)&&p.wear!==v,'good'))).join('')+actions(hubButton())
 }
 function familyBarn(){
  return actions(hubButton(),btn('barn','Barn chores'))+
   '<p>Give a cuddle to welcome a baby. Care for it on three different days to help it grow. Hearts never go down.</p>'+
-  Object.keys(barnBabies).filter(k=>k!=='sheep'||S.barn).map((k,i)=>{
+  Object.keys(barnBabies).filter(hasAnimal).map((k,i)=>{
    const a=animals[k],b=S.little[k],small=barnBabies[k],adult=littleGrown(k),ready=S.datePet[k]!==S.day;
    let baby=b?b.name+(adult?' · Grown up':' · '+small.title.toLowerCase()+' · '+b.count+'/3 days'):'Meet a '+small.title.toLowerCase();
-   let act=b?btn('raise:'+k,b.last===S.day?'Happy':adult?'Collect '+goods[a.item].name.toLowerCase():small.action,b.last!==S.day,'good'):btn('welcomeLittle:'+k,'Welcome',!!S.bond[k],'good');
+   let act=adult?btn('barn','Play in barn',true,'good'):b?btn('raise:'+k,b.last===S.day?'Happy':small.action,b.last!==S.day,'good'):btn('welcomeLittle:'+k,'Welcome',!!S.bond[k],'good');
    return box('<div class="barnPair">'+icon(k)+(b?icon(adult?k:small.pic):'')+'<div><h2>'+a.name+' · '+(S.bond[k]||0)+' ♥</h2><p>'+favs[i]+'</p></div></div>'+
-    actions(btn('pet:'+k,ready?'Cuddle':'Cuddled',ready),act)+'<p>'+baby+(adult?' · One extra gift each day.':'')+'</p>')
+    actions(btn('pet:'+k,ready?'Cuddle':'Cuddled',ready),act)+'<p>'+baby+(adult?' · Earn an extra item in the barn game.':'')+'</p>')
   }).join('')+
   (S.barn?'':actions(btn('cat:barn','Meet Cloud at level 3')))+
   '<p>Give each grown barn animal a cuddle once a day. Every third cuddle earns 15 coins.</p>'
@@ -630,15 +636,19 @@ function followRoutine(act,id){
 // Small untimed games pause the farm clock and use native buttons for touch and keyboard.
 const pawOutcomes=[
  ['A gift from Mia','“There’s my glove! Now I can plant a whole row of daisies.” Mia pinned a blue ribbon on your friend.','pawPrize','Paw ribbon · +1 friendship with Mia'],
- ['Back under Pip’s wing','All three chicks are tucked in beside Pip. She left a little thank-you in the nest.','chick','3 eggs for your bag'],
+ ['Back under Pip’s wing','All three chicks are tucked in beside Pip. She left a little thank-you in the nest.','chick','36 coins for your farm'],
  ['Finn’s first badge','“I hid this on my first day as a ranger. Now you two can look after the trails with me!”','treasure','Treasure · +1 friendship with Finn']
 ];
 function adventurePage(){
+ if(pawNext()&&!pawReady()){
+  const step=F(S.petStory/3),action=['go:3','rebuild','go:4'][step];
+  return box(info('pawPrize','A new adventure','<p>'+['Visit the bakery and say hello to the baker.','Repair your barn to meet Pip.','Meet the ranger at the forest lodge.'][step]+'</p>')+actions(btn(action,step===1?'Farm repairs':'Travel',true,'good')))+actions(hubButton())
+ }
  let q=pawNext(),here=q&&q[2]===S.place;
- let active=q?box(info(q[1],q[0],'<p>Part '+(S.petStory%3+1)+' of 3 · '+places[q[2]].name+'</p>')+'<p>'+q[3]+'</p>'+
-  actions(btn('pawTravel:'+S.petStory,here?q[4]:'Go to '+places[q[2]].name,true,'good'))):box(info('pawPrize','Pennybrook trail team','<p>All three mysteries solved. Check in with your pet each day for a new treasure hunt.</p>'));
- return active+(digReady()?row('treasure','Daily treasure','<p>'+places[digPlace()].name+'</p>',btn('seekGift',S.place===digPlace()?'Dig!':'Explore',true,'good')):'')+
-  '<h2>Adventure album</h2>'+pawOutcomes.map(([,,pic],i)=>row(pic,pawQuests[3*i][0],'<p>'+(S.petStory>i*3+2?'Solved!':S.petStory>=i*3?'In progress':'Next adventure')+'</p>',S.petStory>i*3+2?btn('recall:'+i,'Read'):'')).join('')+actions(hubButton(),btn('map','Map'))
+ let active=q?box(info(q[1],q[0],'<p>Part '+(S.petStory%3+1)+' of 3 · '+placeName(q[2])+'</p>')+'<p>'+q[3]+'</p>'+
+  actions(btn('pawTravel:'+S.petStory,here?q[4]:'Go to '+placeName(q[2]),true,'good'))):box(info('pawPrize','Pennybrook trail team','<p>All three mysteries solved. Check in with your pet each day for a new treasure hunt.</p>'));
+ return active+(digReady()?row('treasure','Daily treasure','<p>'+placeName(digPlace())+'</p>',btn('seekGift',S.place===digPlace()?'Dig!':'Explore',true,'good')):'')+
+  '<h2>Adventure album</h2>'+pawOutcomes.map(([,,pic],i)=>row(pic,S.petStory<3*i?'Mystery '+(i+1):pawQuests[3*i][0],'<p>'+(S.petStory>i*3+2?'Solved!':S.petStory>=i*3?'In progress':'Next adventure')+'</p>',S.petStory>i*3+2?btn('recall:'+i,'Read'):'')).join('')+actions(hubButton(),btn('map','Map'))
 }
 let petMemory=0;
 function prizePage(){
@@ -772,7 +782,7 @@ function petAction(act,id){
  if(act==='recall'&&pawOutcomes[id]&&S.petStory>=3*(Number(id)+1)){
   petMemory=Number(id);sections.storyPrize='Adventure album';openPanel('storyPrize');return true
  }
- if(act==='pawTravel'&&panel==='adventures'&&Number(id)===S.petStory&&pawNext()){
+ if(act==='pawTravel'&&pawReady()&&panel==='adventures'&&Number(id)===S.petStory&&pawNext()){
   if(S.resting){S.resting=false;save();landscape()}
   if(pawDestination()!==S.place){moveTo(pawDestination());openPanel('adventures');return true}
   if(S.petStory%3===1)startPetRound(['glove','chicks','runes'][F(S.petStory/3)]);
@@ -792,12 +802,12 @@ function chapterPanel(){
  if(panel==='sound')return soundMix.options();
  const d=dateInfo();
  if(panel==='forecast'){
-  return box('<h2>'+weatherNames[sky()]+' right now</h2><p>Rain automatically waters dry soil, even while you explore. Storms are safe. Snow stays on the ground and crops keep growing.</p>')+
+  return box('<h2>'+weatherNames[sky()]+' right now</h2><p>Rain automatically waters dry soil, even while you explore. Storms are safe. Water your plants by hand on snowy days.</p>')+
   [0,1,2].map(n=>{let day=S.day+n,j=dateInfo(day);return box('<div class="info">'+skyIcons(forecast(day))+'<div><h2>'+['Today','Tomorrow',j.name+' '+j.date][n]+' · '+weatherTip(day)+'</h2><p>Sunrise '+miniDate(j.rise)+' · Sunset '+miniDate(j.set)+'</p></div></div>')}).join('')+actions(btn('time','Calendar'),btn('close','Explore',true,'good'))
  }
  if(panel==='river')return fishGuide();
- if(panel==='trail')return box(info(places[S.place].pic,places[S.place].name,'<p>Tap each sparkling find to collect it. Check again tomorrow.</p>'))+[...new Set(wildLoot[S.place])].map(k=>row(k,goods[k].name,'<p>'+count(k)+' in bag · '+goods[k].value+' coins each</p>','')).join('')+
- '<p>Save wood, stone and crystals to build projects on Mill Lane. Bea loves shells.</p>'+actions(btn('journal','Collection'),btn('go:10','Mill Lane',true,'good'))
+ if(panel==='trail')return box(info(places[S.place].pic,placeName(S.place),'<p>Tap each sparkling find to collect it. Check again tomorrow.</p>'))+[...new Set(wildLoot[S.place])].map(k=>row(k,goods[k].name,'<p>'+count(k)+' in bag · '+goods[k].value+' coins each</p>','')).join('')+
+ '<p>Save wood, stone and crystals to build projects on Mill Lane. The artist loves shells.</p>'+actions(btn('journal','Collection'),btn('go:10','Mill Lane',true,'good'))
  if(panel==='cook'){
   let b=S.batch;
   let queue=b?box(info(b.id,goods[b.id].name,'<p>'+(waitFor(b.ready)?'Ready in '+waitFor(b.ready)+'s':'Ready for your bag')+'</p>')+actions(btn('collect','Collect',!waitFor(b.ready),'good'))):'<p>Choose a recipe. Ingredients come from your bag. You can explore while it cooks.</p>';
@@ -818,8 +828,8 @@ function chapterPanel(){
    return row(k==='belt'?'toolbox':k,own?({mill:'Watermill',glass:'Greenhouse',combine:'Combine',belt:'Packing line'})[k]:title,'<p>'+(own?desc:'Level '+level+' · '+cost+' coins')+'</p>',btn(own&&t?'toggle:'+t:'project:'+k,own&&t?(S[t]?'On':'Off'):own?'Open':'View',true,own?'good':''))
   }).join('')+'<p>Your combine has picked '+S.autoCount+' crops. Tap On or Off to switch a machine.</p>'+actions(btn('cat:tool','Farm tools'),btn('go:10','Mill Lane'))
  }
- if(panel==='greenhouse')return box(info(S.glassReady?S.glassSeed:'glass',S.glassReady?'Pick 3 · '+goods[S.glassSeed].name:'Growing '+goods[S.underGlass].name,'<p>One free basket each morning. Pick before the next basket starts.</p>')+actions(btn('pickGlass','Pick basket',S.glassReady,'good')))+
- '<p>Choose the next crop</p>'+Object.entries(crops).map(([k,g])=>row(k,g.name,'',btn('glassSeed:'+k,S.level<g.level?'Level '+g.level:S.underGlass===k?'Chosen':'Grow',g.level<=S.level,S.underGlass===k?'good':''))).join('')
+ if(panel==='greenhouse')return box(info(S.glassReady?S.glassSeed:'glass',S.glassReady?'Pick 3 · '+goods[S.glassSeed].name:'Growing '+goods[S.glassSeed].name,'<p>'+(S.glassReady?'Pick to start the next basket.':'Watered automatically. Nights left until harvest · '+(S.nextGlass-S.day))+'</p>')+actions(btn('pickGlass','Pick basket',S.glassReady,'good')))+
+ '<p>Choose the next crop</p>'+Object.entries(crops).map(([k,g])=>row(k,g.name,'<p>'+growTime(k)+' nights if planted today</p>',btn('glassSeed:'+k,S.level<g.level?'Level '+g.level:S.underGlass===k?'Chosen':'Grow',g.level<=S.level,S.underGlass===k?'good':''))).join('')
  if(panel==='decorate')return actions(hubButton(),btn('petFamily','My animals'))+balance('Pay once, keep forever')+'<p>Furniture that shares a spot swaps automatically. You keep both pieces.</p>'+Object.entries(decor).map(([k,[name,c]])=>row(k,name,'<p>'+(S.furn[k]?'Owned':c+' coins')+'</p>',btn('wear:'+k,S.furn[k]===1?'Put away':S.furn[k]?'Place':'Buy',!!S.furn[k]||S.coins>=c,'good'))).join('')+
  actions(btn('flip','Swap sides'),btn('home','Roof colour'),btn('close','See room',true,'good'))+'<p>Earn keepsakes from friends and festivals to fill your shelf. Tap your companion to play.</p>'
  if(panel==='journal'){
@@ -849,10 +859,6 @@ function chapterAction(act,id){
  if(act==='fishTab'){riverTab=+id;openPanel('river');return true}
  if(act==='gotoFish'&&S.place===6){closePanel();lakeGame.start(+id);return true}
  if(act==='tryJob'){barnGame.open(id,true);return true}
- if(act==='quick'){
-  if(barnReady(id)){const msg=care(id);if(msg){soundMix.petSound(id);done(msg)}}
-  return true
- }
 
  if(act==='cast'||act==='fish'){if(S.place===6)lakeGame.start(id===undefined?1:+id);return true}
  if(act==='find'){
@@ -881,14 +887,14 @@ function chapterAction(act,id){
  if(act==='book'){activeTab=Number(id);openPanel('journal');return true}
  if(act==='claim'){if(claim(+id))return done('Ribbon earned! +35 coins');return true}
  if(act==='token'){if(findFair(+id))return done(S.festival[S.day]===7?'Festival complete! +65 coins and a keepsake':'Found one! '+[0,1,1,2,1,2,2,3][S.festival[S.day]]+' of 3');return true}
- if(act==='story'){storyId=Number(id);openPanel('tales');return true}
+ if(act==='story'&&knows(+id)){storyId=Number(id);openPanel('tales');return true}
  if(act==='storyGive'){if(helpStory(+id))return done('A gift for your home! +55 coins');return true}
  return false
 }
 
 
 function syncBeds(){
- const root=$('#beds'),key=[S.place,W,H,L.fx0,L.fy,L.tw,L.th,spots.length,S.orchard].join('-');
+ const root=$('#beds'),key=[S.place,W,H,L.fx0,L.fy,L.tw,L.th,spots.length,S.restore,S.metCount,S.orchard].join('-');
  if(key!==bedsLayout){
   bedsLayout=key;
   const target=(action,label,x,y,w,h)=>'<button data-do="'+action+'" aria-label="'+label+'" style="left:'+x/W*100+'%;top:'+y/H*100+'%;width:'+w/W*100+'%;height:'+h/H*100+'%"></button>';
@@ -901,7 +907,7 @@ function syncBeds(){
   let [name,index]=button.dataset.do.split(':'),i=Number(index);
   if(name==='plot'){
    let p=S.field[i];
-   let label=p?(ripe(p)?'Pick '+goods[p.id].name:p.at===null?'Water '+goods[p.id].name:goods[p.id].name+' · '+growth[p.id][stageOf(p)]+', '+waitFor(p.at)+' seconds'):'Plant '+goods[S.seed].name;
+   let label=p?(ripe(p)?'Pick '+goods[p.id].name:thirsty(p)?'Water '+goods[p.id].name:goods[p.id].name+' · '+growth[p.id][stageOf(p)]+', watered today, '+p.nights+' of '+p.need+' nights grown'):'Plant '+goods[S.seed].name;
    button.setAttribute('aria-label',label+' on plot '+(i+1))
   }
   if(name==='tree'){
@@ -915,19 +921,36 @@ function timeString(){
  return (h%12||12)+':'+String(m%60).padStart(2,'0')+(h>=12?' PM':' AM')
 }
 function clock(){
+ $('#clock').classList.toggle('late',S.minute>=1200);
  const d=dateInfo();
- $('#clock').innerHTML=skyIcons(sky())+'<span><b>'+d.name+' '+d.date+'</b><small>'+timeString()+'</small><small class="forecastLine">'+weatherNames[sky()]+'</small></span>';
- $('#clock').setAttribute('aria-label',d.name+' day '+d.date+' · '+timeString()+' · '+weatherNames[sky()]+' · Open calendar');
+ $('#clock').innerHTML=(S.minute>=1200?icon('moon'):skyIcons(sky()))+'<span><b>'+d.name+' '+d.date+'</b><small>'+timeString()+'</small><small class="forecastLine">'+(S.minute>=1200?'Bed at 10':weatherNames[sky()])+'</small></span>';
+ $('#clock').setAttribute('aria-label',d.name+' day '+d.date+' · '+timeString()+' · '+weatherNames[sky()]+' · Bedtime at 10 PM · Open calendar');
  minute=F(S.minute/5)
 }
+// Guide the first two harvests, then keep the regular quest in view.
+function dailyHint(){
+ const [key,target,label,,pic]=currentGoal();
+ const normal=[pic,label,M(S[key]??value(key),target),target,'goal'];
+ if(S.oldGoals||S.place!==1||S.restore===3)return normal;
+ const f=fieldReport();
+ if(key==='jobhen'&&S.feed.hen!=null&&!barnReady('hen')&&!f.dry&&!f.ready)return ['moon','Sleep for eggs',0,1,'time'];
+ if(key!=='picked'&&key!=='tomato'||f.ready)return normal;
+ const planted=S.field.filter(p=>p&&(key==='picked'||p.id==='tomato'));
+ if(!planted.length||planted.length+value(key)<target)return normal;
+ if(f.dry)return ['drop','Water crops',f.wet,f.wet+f.dry,'watering'];
+ const next=planted.sort((a,b)=>(a.need-a.nights)-(b.need-b.nights))[0];
+ return ['moon','Sleep to grow',next.nights,next.need,'time']
+}
+
 function hud(){
  clock();
  $('#profile').innerHTML=icon('face'+S.look)+'<div><strong>Level '+S.level+'</strong>'+bar(S.xp,nextXP())+'</div>';
  $('#purse').innerHTML=icon('coin')+'<b>'+(S.coins>9999?(F(S.coins/100)/10)+'k':S.coins)+'</b>';$('#prefs').innerHTML=icon('gear');
- const [k,n,label,,pic]=currentGoal();
- $('#goal').innerHTML=icon(pic)+'<span>'+label+'</span><b>'+M(S[k]??value(k),n)+'/'+n+'</b>';
- $('#goal').classList.toggle('shortGoal',S.place!==1);
- $('#goal').setAttribute('aria-label',label+' · '+M(S[k]??value(k),n)+' of '+n+' · Open goals');
+ const [pic,label,done,total,action]=dailyHint(),goal=$('#goal');
+ goal.dataset.do=action;
+ goal.innerHTML=icon(pic)+'<span>'+label+'</span><b>'+done+'/'+total+'</b>';
+ goal.classList.toggle('shortGoal',S.place!==1);
+ goal.setAttribute('aria-label',label+' · '+done+' of '+total+' · '+(action==='time'?'Open calendar':action==='watering'?'Watering guide':'Open goals'));
  $('#where').innerHTML=travelBar();
  $('nav').innerHTML=toolsHere().map(toolMarkup).join('')
 }
@@ -943,7 +966,7 @@ const balance=text=>'<div class="balance"><span>'+text+'</span><span>'+money(S.c
 const have=()=>Object.keys(goods).filter(id=>count(id)>0);
 const bagTotal=()=>have().reduce((sum,id)=>sum+count(id),0);
 const allCoins=()=>have().reduce((sum,id)=>sum+salePrice(id)*count(id),0);
-const deliverable=()=>neighbours.filter((_,i)=>{let {id,n}=request(i);return count(id)>=n}).length;
+const deliverable=()=>neighbours.filter((_,i)=>{if(!knows(i))return false;let {id,n}=request(i);return count(id)>=n}).length;
 
 function notice(message){
  clearTimeout(timer);(sheet.open?sheet:$('body')).append(ping);
@@ -1190,6 +1213,8 @@ sheet.addEventListener('click',e=>{
 
 
 function openPanel(id){
+ sheet.classList.toggle('storyPage',['welcome','letter','morning','bedtime'].includes(id));
+ sheet.classList.toggle('mustChoose',id==='welcome'||id==='bedtime');
  cancelTravel();sheet.classList.toggle('quickPage',id==='routes');
  if(id!=='map')liveAtlas=null;
  if(panel==='sound'&&id!=='sound')soundMix.endPreview();
@@ -1201,9 +1226,10 @@ function openPanel(id){
  if(id==='map'&&!sheet.open)sheet.showModal();
  render(true);
  if(!sheet.open)sheet.showModal();
- $(id==='map'?'#atlasExit':id==='designer'?'#yardSave':'#close').focus({preventScroll:true})
+ $(id==='welcome'?'[data-do="continueFarm"]':id==='bedtime'?'[data-do="sleep"]':id==='map'?'#atlasExit':id==='designer'?'#yardSave':'#close').focus({preventScroll:true})
 }
-function closePanel(){
+function closePanel(force=false){
+ if(!force&&(panel==='bedtime'||panel==='welcome'))return;
  if(designer){designer=null;stroke=null;sheet.classList.remove("yardMode")}
  liveAtlas=null;
  if(panel==='sound')soundMix.endPreview();
@@ -1215,32 +1241,228 @@ function saplingList(inTown){
   return row('tree'+id,f.name,'<p>'+seasons[f.peak].name+' · '+have+' in bag</p>',btn((inTown?'sap:':'plantTree:')+id,stored?'Plant':money(f.cost),!!stored||S.coins>=f.cost,'good'))
  }).join('')
 }
+Object.assign(sections,{welcome:'Pennybrook Farm',morning:'Good morning!',bedtime:'Time for bed',hello:'A new neighbour',rebuild:'Restore the farm',watering:'The old well',farms:'My farms',letter:'A letter from Gran'});
+let slept=null;
+function storyPicture(kind){
+ const night=kind==='sleep',v=dateInfo().index;
+ const bg=v===3?'winterWide':v===2?'autumnWide':'valley';
+ let scene='<image href="'+ART[bg][2]+'" width="480" height="223" y="-7" preserveAspectRatio="none"/>';
+ scene+=path('M190 149Q188 111 275 104L330 87','none','stroke="#edc080" stroke-width="18" stroke-linecap="round"');
+ scene+=art('rail',249,104,95,26)+art('rail',402,101,97,26)+art('cabin'+S.house,333,114,156,119);
+ scene+=art('mailbox',221,123,58,55)+art('bush',441,133,94,67)+art('bush',21,119,100,68)+art('daisies',155,135,64,54);
+ if(night){
+  scene+=rect(0,0,480,140,0,'#091b56','opacity=".65"')+ellipse(333,86,78,66,'url(#light)',.76);
+  for(let i=0;i<13;i++)scene+=star(23+i*36,8+i*13%30,2.1+i%3,0);
+  scene+=group(93,16,'<g transform="scale(.62)">'+mini('moon')+'</g>')+art('lamp',404,129,59,87)
+ }else{
+  scene+=art('butterfly',179,54,28,24)+art('butterfly',419,49,19,18);
+  if(kind==='start')scene+=art('buddy0',85,133,92,88);
+  else scene+=art(buddy()?petPic():hasAnimal('hen')?'hen':'buddy0',91,134,93,81)
+ }
+ return '<svg viewBox="0 0 480 136" preserveAspectRatio="xMinYMid slice" class="postcard" aria-hidden="true">'+scene+'</svg>'
+}
+function dayLine(pic,text){
+ return '<div class="dayLine">'+icon(pic)+'<span>'+text+'</span></div>'
+}
+function welcomePage(){
+ if(S.intro==='returning'&&panel==='welcome'){
+  return storyPicture('start')+'<div class="paperStory"><h2>Welcome back, farmer!</h2><p>Your level '+S.level+' farm is safe. Crops now need water on several days. The day ends at 10 PM.</p>'+
+   '<p>Want to take over Gran’s little farm and rebuild it? You can keep both farms on this device.</p>'+
+   actions(btn('continueFarm','Keep playing',true,'good'),btn('farms','My farms'))+'</div>'
+ }
+ const first=panel==='welcome';
+ return storyPicture('start')+'<div class="paperStory"><div class="postTitle">'+icon('mailbox')+'<span>From Gran’s garden</span></div>'+
+ '<h2>Dear little farmer,</h2><p>Remember the summer we grew a carrot as big as your boot? I’ve moved into town to run the flower shop, and I want you to have Pennybrook Farm.</p>'+
+ '<p>I left you the cottage key, four little plots and my trusty watering can. The barn needs some love. I bet the neighbours will lend a hand.</p>'+
+ '<div class="signature">Love, Gran '+icon('heart')+'</div>'+
+ (first?actions(btn('continueFarm','Take the key',true,'good')):actions(btn('close','Fold the letter',true,'good')))+'</div>'
+}
+function farmsPage(){
+ let other=1-activeSlot,slot=null;
+ try{slot=storedFarm(other)}catch{return box('<h2>Other farm unavailable</h2><p>The other save could not be read. It has been left untouched.</p>')}
+ const data=slot?'Level '+slot.level+' · Day '+slot.day:'Begin with Gran’s letter and four empty plots.';
+ return box(info('house','Farm '+(activeSlot+1)+' · Playing','<p>Level '+S.level+' · Day '+S.day+' · '+capacity()+' plots</p>'))+
+ box(info(slot?'barn':'mailbox','Farm '+(other+1)+(slot?'':' · New story'),'<p>'+data+'</p>')+actions(btn('switchFarm:'+other,slot?'Switch to farm '+(other+1):'Start a second farm',canSave,'good')))+
+ '<p>'+(canSave?'Each farm saves separately in this browser. Come back to Settings to switch anytime.':'Farm switching needs browser storage.')+'</p>'+
+ actions(btn('letter','Read Gran’s letter'),btn('close','Back to farm'))
+}
+function changeFarm(other){
+ if(other!==1-activeSlot||!canSave)return;
+ try{
+  const slot=storedFarm(other);
+  save();if(!canSave)throw Error();
+  if(!slot){
+   const starter=newFarm();starter.audio={...S.audio};starter.slow=S.slow;starter.calm=S.calm;starter.noSwipe=S.noSwipe;
+   localStorage.setItem(farmKeys[other],JSON.stringify(starter))
+  }
+  localStorage.setItem(slotKey,String(other));location.reload()
+ }catch{notice('Could not switch farms. Check your browser storage.')}
+}
+function fieldTonight(){
+ const f=fieldReport();
+ return '<div class="dayNotes">'+
+ (f.wet?dayLine('can',f.wet+' watered · '+(f.due?f.due+' ready in the morning':'They’ll grow tonight')):'')+
+ (f.dry?dayLine('drop',f.dry+' dry · They’ll wait for water'):'')+
+ (f.ready?dayLine('basket',f.ready+' ready to pick · Safe overnight'):'')+
+ (!f.wet&&!f.dry&&!f.ready?dayLine('seed','Empty plots are ready for seeds.'):'')+'</div>'
+}
+function bedtimePage(){
+ return storyPicture('sleep')+'<div class="paperStory"><h2>'+dateInfo().name+' '+dateInfo().date+' · 10 PM</h2><p>The fireflies are out. Let’s tuck in for the night.</p>'+
+ fieldTonight()+actions(btn('sleep',icon('moon')+'Sleep until 7 AM',true,'good'))+'</div>'
+}
+function morningPage(){
+ const f=fieldReport(),d=dateInfo(),jobs=Object.keys(animals).filter(barnReady).length;
+ const morning=sky()==='mist'?'Morning mist':weatherNames[sky()];
+ const message=f.ready?'Harvest time!':f.dry?'Time to water!':slept?.wet?'Your garden grew!':'A new day begins';
+ const notes=[
+  slept?.harvested&&dayLine('combine',slept.harvested+' picked by the combine'),
+  f.ready&&dayLine('basket',f.ready+' ready to pick · Look for sparkles'),
+  f.dry&&dayLine('drop','Tap the blue drops on '+f.dry+' dry '+(f.dry===1?'plant':'plants')+'.'),
+  f.wet&&dayLine('can',S.tool>=2?'Sprinklers watered your garden.':'The rain watered your garden.'),
+  jobs&&dayLine('barn',jobs===1?'One barn game is ready.':jobs+' barn games are ready.'),
+  d.date===7&&dayLine('fair','The town festival is today!')
+ ].filter(Boolean);
+ return storyPicture('dawn')+'<div class="paperStory"><div class="postTitle">'+skyIcons(sky())+'<span>'+d.name+' '+d.date+' · 7 AM · '+morning+'</span></div><h2>'+message+'</h2>'+
+ '<div class="dayNotes">'+(notes.join('')||dayLine(currentGoal()[4],currentGoal()[2]))+'</div>'+
+ actions(btn('close','Start the day',true,'good'))+'</div>'
+}
+function helloPage(){
+ const i=S.place-3,who=neighbours[i];if(!who)return '';
+ const lines=[
+  'I’m Mia! Gran used to bring me carrots for my muffins. I saved a warm one for you. Can I count on you for the next batch?',
+  'Hi, I’m Finn. See that path by my lodge? It leads to Maple Woods. I can show you where to find timber for your farm.',
+  'I’m Bea. Your gran let me paint the old barn every spring. I’d love to paint it again with you!'
+ ];
+ return '<div class="helloArt">'+icon(places[S.place].pic)+icon('farmer'+(i+1))+'</div>'+
+ box('<h2>'+who.name+' · '+who.job+'</h2><p>“'+lines[i]+'”</p>')+
+ actions(btn('greet:'+i,'Say hello to '+who.name,true,'good'))+'<p>Meet a neighbour to unlock orders, daily chores and a story.</p>'
+}
+function listFriends(){
+ return balance('Met '+S.metCount+' of 3')+neighbours.map(({name,job},i)=>{
+  if(!knows(i))return box(info(places[3+i].pic,landmark(i),'<p>Someone new lives here.</p>')+actions(btn('go:'+(3+i),'Visit the '+landmark(i).toLowerCase(),true,'good')));
+  const {id,n}=request(i);
+  return box(info('face'+(i+1),name+' · '+job,'<p>'+goods[id].name+' · '+count(id)+'/'+n+' ready</p>')+actions(btn('visit:'+i,'Visit '+name,true,'good')))
+ }).join('')
+}
+function restoreCard(){
+ const i=S.restore,p=restoration[i];if(!p)return '';
+ const checklist=p.needs.map(([k,n,title,act])=>{
+  const done=restoreCount(k)>=n;
+  return '<button class="stepCheck" data-do="'+act+'"><b class="'+(done?'isDone':'')+'">'+(done?'✓':restoreCount(k)+'/'+n)+'</b><span>'+title+'</span><strong>›</strong></button>'
+ }).join('');
+ return '<div class="box restoreCard"><div class="restoreLabel">Gran’s farm · Step '+(i+1)+' of 3</div>'+info(p.pic,p.name,'<p>'+p.desc+'</p>')+checklist+
+ actions(btn('restore:'+i,'Build for '+money(p.cost),restoreReady(i),'good'))+
+ (S.coins<p.cost?'<p>Sell goods in Town for '+(p.cost-S.coins)+' more coins.</p>':'')+'</div>'
+}
+function restorationMenu(){
+ return balance('Farm repairs')+restoreCard()+
+ '<div class="repairTrail">'+restoration.map((p,i)=>'<div class="'+(i<=S.restore?'active':'')+'">'+icon(p.pic)+'<span>'+(i<S.restore?'✓ ': '')+p.short+'</span></div>').join('')+'</div>'+
+ '<p>Open the pasture to unlock farm design, bigger fields, sprinklers and machines.</p>'+
+ actions(btn('upgrades','Upgrades'),btn('friends','Neighbours'))+actions(btn('close','Back to farm'))
+}
+function guideWater(){
+ return box(info('can','One drink a day','<p>Tap the blue drop on each crop. A green check means it has water for today.</p>'))+
+ box(info('moon','One step each night','<p>Tap the clock to sleep when you’re done. Water again tomorrow. A dry plant waits safely until you water it.</p>'))+
+ box(info('carrot','Spring carrots','<p>Water on three days. Pick the sparkling carrots on the fourth morning.</p>'))+
+ actions(btn('time','Clock'),btn('go:1','Farm',true,'good'))
+}
+function shortHelp(){
+ const [key]=currentGoal();
+ const f=fieldReport();
+ if(key==='picked'||key==='water')return f.wet&&!f.dry&&!f.ready?btn('time','Go to bed',true,'good'):btn('go:1','Go to farm',true,'good');
+ if(key==='tomato'&&dailyHint()[4]==='time')return btn('time','Go to bed',true,'good');
+ if(key==='tomato'||key==='plant')return S.place===1?btn('seed','Choose seeds',true,'good'):btn('go:1','Go to farm',true,'good');
+ if(key==='restore')return btn('rebuild','Farm repairs',true,'good');
+ if(key==='metCount'||key==='order')return btn('friends','Neighbours',true,'good');
+ if(key==='care'||key==='jobhen')return key==='jobhen'&&S.feed.hen!==null&&!barnReady('hen')?btn('time','Go to bed',true,'good'):btn('barn','Visit barn',true,'good');
+ return key==='sold'?btn('townMarket','Market',true,'good'):''
+}
+function dayPages(){
+ switch(panel){
+  case 'letter':case 'welcome':return welcomePage();
+  case 'farms':return farmsPage();
+  case 'rebuild':return S.restore<3?restorationMenu():actions(btn('build','Farm upgrades',true,'good'));
+  case 'watering':return guideWater();
+  case 'bedtime':return bedtimePage();
+  case 'morning':return morningPage();
+  case 'hello':return helloPage();
+  case 'friends':return listFriends()
+ }
+ return null
+}
+function dayAction(act,id){
+ if(act==='farms'&&panel==='welcome'&&S.intro==='returning'){S.intro='';save()}
+ if(act==='switchFarm'){if(panel==='farms')changeFarm(+id);return true}
+ if(act==='continueFarm'){
+  if(panel!=='welcome')return true;
+  const start=S.intro==='letter';S.intro='';save();closePanel(true);
+  if(start)notice('Tap a + to plant a carrot.');
+  return true
+ }
+ if(act==='sleep'){
+  if(panel!=='time'&&panel!=='bedtime')return true;
+  cancelTravel();closePanel(true);
+  slept=sleepUntilDawn();checkQuest();msgs=[];save();hud();resize();openPanel('morning');return true
+ }
+ if(act==='greet'){
+  if(panel==='hello'&&introduce(+id)){
+   checkQuest();save();hud();landscape();openPanel('visit');msgs=[]
+  }return true
+ }
+ if(act==='restore'){
+  if(restoreFarm(+id)){
+   const stage=S.restore;closePanel();S.place=1;finish('',true);
+   notice(['','Farm stand open! Eight plots are ready.','Pip is home! Tap the barn to feed her.','Clover is home! You can design your farm now.'][stage])
+  }return true
+ }
+ if(act==='upgrades'){category='house';openPanel('build');return true}
+ if(act==='visit'||act==='favour'){
+  const i=id===undefined?S.place-3:Number(id);
+  if(!neighbours[i])return true;
+  if(S.place!==3+i)moveTo(3+i);
+  openPanel(knows(i)?act:'hello');return true
+ }
+ if(act==='help'){
+  const i=Number(id);
+  if(panel!=='favour'||S.place!==3+i||!knows(i))return true;
+  if(i<2)barnGame.open(i?'cow':'hen',false,i);
+  else if(helpOut(i)){closePanel();finish('Thank you! +1 apple and 4 XP',true)}
+  return true
+ }
+ if((act==='design'||act==='build'||act==='garage'||act==='project')&&S.restore<3||
+    (act==='barn'||act==='petcare')&&!hasAnimal('hen')||act==='cat'&&!canUpgrade(id)){
+  openPanel('rebuild');return true
+ }
+ return false
+}
+
 function newPanels(){
+ const daily=dayPages();if(daily!==null)return daily;
  const plus=chapterPanel();if(plus!==null)return plus;
  const d=dateInfo();
  if(panel==='routes')return quickTravel();
  if(panel==='map')return mapContents();
  if(panel==='time')return weatherSummary()+box(info(daylight()<.5?'moon':'sun',d.name+' · Day '+d.date+' of 7','<p>Year '+d.year+' · Day '+S.day+' · '+timeString()+'</p>')+bar(d.date,7)+'<p>'+d.special+'</p>')+
   '<div class="seasons">'+seasons.map((s,j)=>'<div class="'+(d.index===j?'today':'')+'">'+icon(['blossom','sun','pumpkin','milk'][j])+s.name+'</div>').join('')+'</div>'+
-  '<p>Seasons last seven days. All crops can grow year-round. Nothing spoils.</p><p>Sleep until 7 AM to finish watered crops, refresh animal goods and grow your trees one day.</p>'+
+  '<p>Seasons last seven days. All crops can grow year-round. Nothing spoils.</p><p>Each watered crop grows one step overnight. Dry plants wait safely. Feed animals today to play their games tomorrow.</p>'+
   '';
  if(panel==='plantInfo'){
   let p=S.field[chosenPlot];if(!p)return '';
   const id=p.id,stage=stageOf(p);
-  return box(info(stage?id+stage:'seed',goods[id].name+' · '+growth[id][stage],'<p>'+(p.at===null?'Needs water':ripe(p)?'Ready to pick':waitFor(p.at)+' seconds to harvest')+'</p>')+bar(progressOf(p),1))+
+  return box(info(stage?id+stage:'seed',goods[id].name+' · '+growth[id][stage],'<p>'+(ripe(p)?'Ready to pick':(thirsty(p)?'Water today':'Watered today')+' · '+p.nights+' of '+p.need+' nights grown')+'</p>')+bar(progressOf(p),1)+(ripe(p)?'':'<p>'+(thirsty(p)?'Tap the drop, then sleep.':p.nights+1===p.need?'Ready when you wake up!':'Sleep, then water again tomorrow.')+'</p>'))+
    '<div class="stages">'+growth[id].map((s,j)=>'<div class="'+(stage===j?'today':'')+'">'+(j?icon(id+j):'<i class="pips"></i>')+'<small>'+s+'</small></div>').join('')+'</div>'+
    '<p>'+({carrot:'Look for the orange root under the leaves.',tomato:'Yellow flowers turn into green fruit. Pick when red.',corn:'Tassels and silk appear before the ears fill out.',berry:'Berry bushes grow back after picking. Water again or clear the bush to plant something else.',pumpkin:'A flower grows on a vine, then the young pumpkin turns from green to orange.'})[id]+'</p>'+
-   (p.established&&!ripe(p)?actions(btn('clearBush','Clear bush')):'')+actions(btn('close','Back'),ripe(p)?btn('pickNow','Harvest',true,'good'):p.at===null?btn('rewater','Water bush',true,'good'):'')
+   (p.established&&!ripe(p)?actions(btn('clearBush','Clear bush')):'')+actions(btn('close','Back'),ripe(p)?btn('pickNow','Harvest',true,'good'):thirsty(p)?btn('rewater','Water',true,'good'):btn('time','Bedtime',true,'good'))
  }
  if(panel==='seed')return balance('Tap soil to plant')+Object.entries(crops).map(([id,g])=>{
   let ready=g.level<=S.level,own=S.bulbs[id]||0;
-  return row(id,g.name,'<p>'+growTime(id)+'s · '+salePrice(id)+' coins'+(d.fast.includes(id)?' · In season':'')+'</p>',btn('choose:'+id,!ready?'Level '+g.level:(S.seed===id?'✓ ':'')+(own?own+' left':g.cost?money(g.cost):'Free'),ready&&(own>0||S.coins>=g.cost),S.seed===id?'good':''))
- }).join('')+'<p>Use seeds in your bag first. Extra seeds cost coins when planted. Carrots are free.</p>'+actions(btn('seedShop','Buy seed packs'));
+  return row(id,g.name,'<p>'+growTime(id)+' watered nights · '+salePrice(id)+' coins'+(d.fast.includes(id)?' · In season':'')+'</p>',btn('choose:'+id,!ready?'Level '+g.level:(S.seed===id?'✓ ':'')+(own?own+' left':g.cost?money(g.cost):'Free'),ready&&(own>0||S.coins>=g.cost),S.seed===id?'good':''))
+ }).join('')+'<p>Water once each day, then sleep. Dry days pause growth. Carrot seeds are free.</p>'+actions(btn('seedShop','Buy seed packs'));
  if(panel==='nursery'){
   let seeds=shopTab==='crops';
   return balance('Town nursery')+'<div class="tabs">'+tab('tab:crops','Seed packs',seeds)+tab('tab:trees','Fruit trees',!seeds)+'</div>'+
    (seeds?'<p>Get five for the price of four. Carrots are always free on the farm.</p>'+Object.entries(crops).filter(([,g])=>g.cost).map(([id,g])=>
-    row(id,g.name+' × 5','<p>'+(S.bulbs[id]||0)+(id==='berry'?' cuttings':' seeds')+' in bag</p>',btn('pack:'+id,g.level>S.level?'Level '+g.level:money(packPrice(id)),g.level<=S.level&&S.coins>=packPrice(id),'good'))).join('')+actions(btn('go:1','Back to farm')):
+    row(id,g.name+' × 5','<p>'+(S.bulbs[id]||0)+(id==='berry'?' cuttings':' seeds')+' in bag · '+growTime(id)+' watered nights</p>',btn('pack:'+id,g.level>S.level?'Level '+g.level:money(packPrice(id)),g.level<=S.level&&S.coins>=packPrice(id),'good'))).join('')+actions(btn('go:1','Back to farm')):
     S.orchard?'<p>Buy a sapling, then tap an empty spot in your orchard.</p>'+saplingList(true)+actions(btn('go:2','Go to orchard')):box(info('treeapple','Your own orchard','<p>Buy the land first. Your first apple sapling is included.</p>')+actions(btn('go:2','Visit Orchard Hill'))))
  }
  if(panel==='market'||panel==='bag'){
@@ -1265,14 +1487,11 @@ function newPanels(){
   if(panel==='lift')return box(info('sapling','Return this tree to your bag?','<p>It will turn back into a sapling and take three mornings to grow again.</p>'))+actions(btn('treeInfo','Keep tree'),btn('repot','Move to bag'));
   return box(info(['sapling','young','blossom','tree'+tr.id][st],f.name+' · '+treeSteps[st],'<p>Ready in '+left+' morning'+(left===1?'':'s')+'.</p>')+bar(3-left,3)+'<p>Gives three fruits in '+seasons[f.peak].name+' and two in other seasons.</p>')+actions(btn('lift','Move tree'),btn('time','Calendar'))
  }
- if(panel==='friends')return neighbours.map(({name,job},i)=>{
-  let {id,n}=request(i);
-  return box(info('face'+(i+1),name+' · '+job,'<p>'+goods[id].name+' · '+count(id)+'/'+n+' ready</p>')+actions(btn('go:'+(3+i),'Visit '+name+'’s farm',true,'good')))
- }).join('');
+
  if(panel==='visit'||panel==='favour'){
   const i=S.place-3,j=neighbours[i];if(!j)return '';
   const {id,n,say,pay}=request(i),gift=chores[i][1],done=S.helpers[i]===S.day;
-  if(panel==='favour')return box(info(chores[i][2],chores[i][0],'<p>'+(done?'Thank you! Come back tomorrow.':'Help '+j.name+' today for 1 '+goods[gift].name.toLowerCase()+' and 4 XP.')+'</p>'))+actions(btn('visit:'+i,'Order'),btn('help:'+i,'Help now',!done,'good'));
+  if(panel==='favour')return box(info(chores[i][2],chores[i][0],'<p>'+(done?'Thank you! Come back tomorrow.':'Help '+j.name+' today for 1 '+goods[gift].name.toLowerCase()+' and 4 XP.')+'</p>'))+actions(btn('visit:'+i,'Order'),btn('help:'+i,i===2?'Help now':S.visitingJobs[i]?'Resume game':'Play game',!done,'good'));
   return box(info('face'+(i+1),j.name+' · '+j.job,'<p>Friendship '+S.friends[i]+'</p>')+'<p>“'+say+'”</p><div class="line"><span class="price">'+icon(id)+count(id)+'/'+n+' '+goods[id].name+'</span>'+btn('deliver:'+i,'Give '+n+' · '+money(pay),count(id)>=n,'good')+'</div>')+
     actions(btn('favour:'+i,'Daily chore'),btn('story:'+i,'Story'),btn('friends','Visit others'))
  }
@@ -1283,21 +1502,22 @@ function contents(){
  if(panel==="designer")return yardContent();
  const extra=newPanels();if(extra!==null)return extra;
  if(panel==='goal'){
+  const tasks=farmGoals();
   let [k,n,label,desc,pic,win]=currentGoal(),now=M(S[k]??value(k),n);
   return box(info(pic,label,'<p>'+desc+'</p>')+bar(now,n)+'<div class="line">'+now+' of '+n+money(win)+'</div>')+
   '<p>'+S.quest+' of '+tasks.length+' farm goals complete. Rewards go straight into your purse.</p>'+
   (tasks[S.quest+1]?row(tasks[S.quest+1][4],'Up next','<p>'+tasks[S.quest+1][2]+'</p>',''):'')+
-  actions(btn('guide','How to play'),btn('close','Keep playing',true,'good'))
+  actions(shortHelp(),btn('guide','How to play'),btn('close','Back'))
  }
 
  if(panel==='confirm')return box(info('shop','Sell your whole bag?','<p>All '+bagTotal()+' items, including any goods your friends need, will earn '+allCoins()+' coins.</p>'))+actions(btn('market','Keep items'),btn('sellall','Sell everything',true,'good'))
  if(panel==='barn')return barnMenu();
  if(panel==='build'){
   let k=category,done=S[k],labels={house:'House',land:'Fields',tool:'Tools',barn:'Barn'},pics={house:'house',land:'field',tool:'can',barn:'cow'};
-  return '<button class="yardEntry" data-do="design">'+icon('bridge')+'<span>Design farm<b>Move buildings · Paths · Paint</b></span><strong>›</strong></button>'+actions(btn('go:10','Mill Lane'),btn('garage','Machines'))+balance('Level '+S.level)+'<div class="tabs">'+Object.keys(plans).map(j=>tab('cat:'+j,labels[j],j===k)).join('')+'</div>'+
+  return (S.restore<3?actions(btn('rebuild','Farm repairs',true,'good')):'<button class="yardEntry" data-do="design">'+icon('bridge')+'<span>Design farm<b>Move buildings · Paths · Paint</b></span><strong>›</strong></button>'+actions(btn('go:10','Mill Lane'),btn('garage','Machines')))+balance('Level '+S.level)+'<div class="tabs">'+Object.keys(plans).map(j=>tab('cat:'+j,labels[j],j===k)).join('')+'</div>'+
    plans[k].map(([name,cost,level,desc],j)=>{
-    let met=level<=S.level&&S.coins>=cost,locked=j>done;
-    return box(info(pics[k],name,'<p>'+desc+'</p>')+(j<done?'<p class="done">Built!</p>':'<div class="line"><span>Level '+level+' · '+money(cost)+'</span>'+btn('buy:'+k+':'+j,locked?'Next':S.level<level?'Level '+level:S.coins<cost?'Need '+(cost-S.coins):'Build',met&&!locked,'good')+'</div>'))
+    let met=canUpgrade(k)&&level<=S.level&&S.coins>=cost,locked=j>done;
+    return box(info(pics[k],name,'<p>'+desc+'</p>')+(j<done?'<p class="done">Built!</p>':'<div class="line"><span>Level '+level+' · '+money(cost)+'</span>'+btn('buy:'+k+':'+j,!canUpgrade(k)?'Repair first':locked?'Next':S.level<level?'Level '+level:S.coins<cost?'Need '+(cost-S.coins):'Build',met&&!locked,'good')+'</div>'))
    }).join('')+(k==='land'?actions(btn('go:2',S.orchard?'Visit orchard':'Orchard Hill · level 3')):k==='house'?actions(btn('home','Paint your home')):k==='barn'?actions(btn('barn','Visit animals')):'')
  }
  if(panel==='home')return actions(btn('go:11','Inside cottage'),btn('go:1','Farm'))+box(info('house',['Starter cabin','Porch cottage','Loft cottage','Grand farmhouse'][S.house],'<p>Pick a roof colour for your home.</p>')+
@@ -1306,11 +1526,13 @@ function contents(){
 
  if(panel==='profile')return actions(hubButton(),btn('petFamily','My animals'))+actions(btn('journal','Collection'),btn('go:11','Inside cottage'))+box(info('face'+S.look,'Level '+S.level+' farmer','<p>'+S.xp+' / '+nextXP()+' XP</p>'+bar(S.xp,nextXP()))+'<p>Pick your look</p><div class="actions">'+[0,1,2,3,4].map(i=>'<button aria-label="Farmer '+(i+1)+'" class="swatch '+(S.look===i?'chosen':'')+'" data-do="look:'+i+'">'+icon('face'+i)+'</button>').join('')+'</div>')+
   row('field','Your farm','<p>'+capacity()+' plots · '+value('picked')+' crops picked</p>','')+row('heart','Village life','<p>'+value('order')+' deliveries · '+value('sold')+' items sold</p>','')+actions(btn('goal','Farm goals'),btn('home','Visit home'))
- if(panel==='settings')return box(info('butterfly','Farm sound','<p>'+ (S.audio.enabled?'Music, animals and weather':'Sound off')+'</p>')+actions(btn('sound','Sound & music',true,'good'),btn('mute',S.audio.enabled?'Mute all':'Turn on sound')))+box('<h2>Game options</h2>'+actions(btn('calm','Motion '+(S.calm?'off':'on')),btn('slow',S.slow?'Slow days':'Normal days'))+actions(btn('noSwipe','Swipe travel '+(S.noSwipe?'off':'on'))))+
+ if(panel==='settings')return box(info('butterfly','Farm sound','<p>'+ (S.audio.enabled?'Music, animals and weather':'Sound off')+'</p>')+actions(btn('sound','Sound & music',true,'good'),btn('mute',S.audio.enabled?'Mute all':'Turn on sound')))+box('<h2>Game options</h2>'+actions(btn('calm','Motion '+(S.calm?'off':'on')),btn('slow',S.slow?'10 min days':'5 min days'))+actions(btn('noSwipe','Swipe travel '+(S.noSwipe?'off':'on'))))+
+  actions(btn('farms','My farms',true,'good'),btn('letter','Gran’s letter'))+
   box(info('bag',canSave?'Saved on this device':'Temporary game',canSave?'<p>Your farm saves automatically in this browser or app. Clearing its data erases your farm.</p>':'<p>Saving is unavailable. Progress will be lost on close.</p>'))+
   actions(btn('guide','How to play'),btn('profile','Your farmer'))+actions(btn('close','Keep farming',true,'good'))
  if(panel==='guide')return [
   ['sign','You are the farmer','Tap the place name for Quick travel. Pick any stop or go back to the last one. Swipe sideways or tap the arrows for nearby places. Tap Map for the illustrated map.'],
+  ['mailbox','A fresh start','Tap Build to restore the farm stand, fix the barn and open the pasture. Visit the bakery, lodge and studio to meet your neighbours.'],
   ['bridge','Design farm','Open Build, then Design farm. Move buildings, draw paths or try a plan. The fields stay safe. Save when ready. Tap ponds to go fishing, windmills for Mill Lane or mailboxes to visit friends.'],
   ['pethouse','Animal friends','Tap Pets on your farm or in Town. Name a friend and tap it to play. Follow paw ribbons on the map for a mystery. Tap your portrait to switch pets.'],
   ['calf','Barn families','Cuddle a barn animal and welcome a baby. Care for it on three different days to see it grow.'],
@@ -1320,11 +1542,11 @@ function contents(){
   ['treeapple','Orchard Hill','Reach level 3 and save 150 coins. Buy the land to plant fruit trees.'],
   ['carrot','Pick','Tap sparkling crops. Tap your bag to see what you picked.'],
   ['seed','Plant','Choose Seeds, then tap a plus on empty soil. Carrots are free.'],
-  ['drop','Water','Tap a blue drop to start growth. Tap the growing plant to see each stage. Water blueberry bushes again after picking.'],
+  ['drop','Water','Water on several days. Each watered night grows the crop one step. Tap a watered plant to see the stages and nights left.'],
   ['shop','Sell','Visit Town to sell at the Market, buy supplies at the Nursery or upgrade tools at the Workshop.'],
-  ['cow','Care','Tap the barn to feed animals. Find eggs, milk Clover or shear Cloud. Try Practice any time.'],
+  ['cow','Care','Feed your animals. Sleep, then play to find eggs, milk Clover or shear Cloud. Practice any time.'],
   ['hammer','Grow','Farm to earn XP. Level up to unlock seeds, more land and better tools.'],
-  ['moon','Explore','Tap Map to see the weather and activities. Tap the season to sleep. In Settings you can turn off swiping and use the arrows instead.']
+  ['moon','Explore','Tap Map to see the weather and activities. Bedtime is 10 PM. Tap the clock to sleep early. In Settings you can turn off swiping and use the arrows instead.']
  ].map(([id,title,desc])=>row(id,title,'<p>'+desc+'</p>','')).join('')+actions(btn('close','Play',true,'good'))
  return ''
 }
@@ -1334,6 +1556,7 @@ function render(reset){
 }
 function actOn(action){
  const [act,id,ix]=action.split(':');
+ if(dayAction(act,id))return;
  if(act==='design')return beginDesign();
  if(act==='yard')return yardAction(id,ix);
  if(soundMix.action(act,id))return;
@@ -1374,11 +1597,7 @@ function actOn(action){
   if(S.place!==0)moveTo(0);return openPanel('nursery')
  }
  if(act==='nursery')shopTab='crops';
- if(act==='visit'||act==='favour'){
-  if(id!==undefined&&S.place!==3+Number(id))moveTo(3+Number(id));
-  return openPanel(act)
- }
- if(act==='help'){if(S.place===3+Number(id)&&helpOut(+id)){closePanel();if(+id!==2)soundMix.petSound(+id===0?'hen':'cow');finish('Thank you! +1 '+goods[chores[id][1]].name.toLowerCase()+' and 4 XP',true)}return}
+
  if(act==='clearBush'||act==='rewater'||act==='pickNow'){
   let p=S.field[chosenPlot];if(!p)return;
   closePanel();
@@ -1401,7 +1620,7 @@ function actOn(action){
   case 'look':S.look=+id;break;
   case 'paint':S.paint=+id;redraw=true;break;
   case 'buy':if(+ix!==S[id]||!build(id))return;msg=plans[id][+ix][0]+' complete!';redraw=true;closePanel();break;
-  case 'sleep':sleepUntilDawn();closePanel();msg='Good morning! '+dateInfo().name+' '+dateInfo().date;redraw=true;break;
+
   case 'noSwipe':case 'calm':case 'slow':S[act]=!S[act];break;
  }
  finish(msg,redraw)
@@ -1485,15 +1704,16 @@ sheet.addEventListener('click',e=>{if(panel==='map'&&(e.target===body||e.target=
 function loop(now){
  requestAnimationFrame(loop);if(glide?.tracking){prev=now;return}if(document.hidden||now-prev<(lakeGame.active||barnGame.active?29:45))return;
  soundMix.update();
- if(sheet.open&&!['barn','plantInfo','cook','map'].includes(panel)){prev=now;return}
+ if(sheet.open&&!['barn','plantInfo','cook','map','favour'].includes(panel)){prev=now;return}
  let dt=prev?M((now-prev)/1000,.35):0;prev=now;
- let before=S.autoCount+':'+value('made')+':'+value('water');advance(dt);
+ let before=S.autoCount+':'+value('made')+':'+value('water');advance(dt,lakeGame.active||barnGame.active);
+ if(S.minute>=bedMinute&&!lakeGame.active&&!barnGame.active){clock();save();openPanel('bedtime');return}
  if(before!==S.autoCount+':'+value('made')+':'+value('water')){
-  checkQuest();save();hud();if(panel==='plantInfo'&&!S.field[chosenPlot])closePanel();
+  checkQuest();save();hud();if(panel==='plantInfo'){if(!S.field[chosenPlot])closePanel();else render(false)}
   if(msgs.length){notice(msgs.join(' · '));msgs=[]}
  }
  if(sheet.open&&panel==='map')refreshAtlas();
- else if(!barnGame.active&&sheet.open&&F(S.elapsed)!==tick){tick=F(S.elapsed);render(false)}
+ else if(!barnGame.active&&sheet.open&&panel==='cook'&&F(S.elapsed)!==tick){tick=F(S.elapsed);render(false)}
  if(minute!==F(S.minute/5))clock();
  if(S.elapsed-saved>4){save();saved=S.elapsed}
  if(barnGame.active)barnGame.tick(M(dt,.09));else if(lakeGame.active)lakeGame.tick(M(dt,.09));else frame()
@@ -1725,7 +1945,7 @@ const soundMix=(()=>{
   chirpAt=voiceAt=boomAt=nextUpdate=-1
  }
  function animalList(){
-  if(panel==='barn'||panel==='petcare'||S.place===1)return ['cow','hen',...(S.barn?['sheep']:[])];
+  if(panel==='barn'||panel==='petcare'||S.place===1)return ['cow','hen','sheep'].filter(hasAnimal);
   if(S.place===3)return ['hen'];
   if(S.place===4)return ['cow'];
   if(S.place===11&&buddy()&&petBook[S.lead].kind===0)return ['pup'];
@@ -1822,7 +2042,7 @@ const soundMix=(()=>{
   if(!prefs.enabled)return 'Sound off';
   if(failed||!context||context.state!=='running')return 'Tap a sound to start playback.';
   if(preview)return 'Playing '+soundLabels[preview.id];
-  return dateInfo().name+' · '+weatherNames[sky()]+' · '+places[S.place].name
+  return dateInfo().name+' · '+weatherNames[sky()]+' · '+placeName(S.place)
  }
  function toggle(){
   prefs.enabled=!prefs.enabled;
@@ -2230,7 +2450,7 @@ const barnGame=(()=>{
  const titles={hen:'Pip’s egg hunt',cow:'Milk Clover',sheep:'Shear Cloud'};
  const brown='#542a1a',blue='#064a61',ivory='#fff7d9',gold='#ffe298';
  const {sin,cos,PI}=Math;
- let t,practice,reward,calm,elapsed,peek,charge,owner,trail,began,fx,tipText;
+ let t,practice,guest=-1,reward,calm,elapsed,peek,charge,owner,trail,began,fx,tipText;
  let W,H,l,r,u,b,c,wide,hit,back,primary,spots=[],buttons=[],pen,sill,deck;
  const penLine=(color,n)=>'stroke="'+color+'" stroke-linejoin="round" stroke-linecap="round" stroke-width="'+n+'"';
  const line=(d,color,n)=>path(d,'none',penLine(color,n));
@@ -2419,9 +2639,9 @@ const barnGame=(()=>{
   const title=practice?'Practice complete':'+'+amount+' '+goods[item].name+' · +'+xp+' XP';
   const sub=practice?'No goods used or earned':bonus?'Extra '+goods[item].name.toLowerCase()+' in your bag!':'Your goods are in your bag';
   o+=label(165,248,title,21)+label(165,279,sub,17,blue);
-  o+=key([19,307,292,55],'Back to barn');
+  o+=key([19,307,292,55],(guest>=0?'Back to friend':'Back to barn'));
   primary=[x+19*k,y+307*k,292*k,55*k];
-  tell(title+'. '+stars+' stars. '+sub,'Back to barn');
+  tell(title+'. '+stars+(stars===1?' star. ':' stars. ')+sub,(guest>=0?'Back to friend':'Back to barn'));
   return rect(0,0,W,H,0,'#140b19','opacity=".49"')+move(x,y,k,0,o)
  }
  function tell(message,caption){
@@ -2440,9 +2660,11 @@ const barnGame=(()=>{
     location(el,[x-rx,y-ry,2*rx,2*ry]);el.setAttribute('aria-disabled',String(t.done.includes(i)||peek>0));el.tabIndex=t.done.includes(i)||peek>0?-1:0
   })
  }
- function open(id,trial){
-  if(dialog.open||panel!=='barn'||!Object.hasOwn(animals,id)||(id==='sheep'&&!S.barn))return;
-  practice=trial;t=practice?newTask(id):startTask(id);if(!t)return;
+ function open(id,trial,visit=-1){
+  if(dialog.open||!Object.hasOwn(animals,id))return;
+  if(visit<0?(panel!=='barn'||!hasAnimal(id)):panel!=='favour')return;
+  practice=trial;guest=visit;
+  t=guest>=0?guestJob(guest):practice?newTask(id):startTask(id);if(!t)return;
   calm=S.calm||!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   action._done=null;reward=owner=fx=null;elapsed=charge=0;trail=[];tipText='';
   peek=id==='hen'&&!t.done.length?(S.slow?4:2.65):0;
@@ -2481,9 +2703,9 @@ const barnGame=(()=>{
     const stars=taskStars(t);
     reward={id:t.id,item:animals[t.id].item,stars}
    }else{
-    reward=finishTask(t);
+    reward=guest>=0?(helpOut(guest,t)?{item:animals[t.id].item,id:t.id,xp:4,stars:taskStars(t),amount:1}:false):finishTask(t);
     if(!reward){stop();return}
-    finish()
+    finish('',guest>=0)
    }
    soundMix.petSound(t.id);
    draw();action.focus({preventScroll:true});return
@@ -2547,5 +2769,5 @@ const barnGame=(()=>{
  return {get active(){return !!dialog.open},open,stop,tick}
 })();
 
-routine(true);hud();resize();save();requestAnimationFrame(loop);if(S.place===1)notice('Tap to play with sound · Adjust it in Settings')
+routine(true);hud();resize();save();requestAnimationFrame(loop);if(S.intro)openPanel('welcome');else if(S.minute>=bedMinute)openPanel('bedtime')
 
