@@ -74,9 +74,9 @@ function skyOverlay(){
  }else if(S.place===0){
   townPlan().forEach(([xx,yy])=>{out+=glow(xx,yy-20,16)+glow(xx-21,yy-28,9)})
  }else if(S.place>=3&&S.place<=5){
-  out+=glow(L.narrow?L.mid:L.mid-M(53,W*.119),L.top+(L.base-L.top)*(L.narrow?.49:.64)-29,17)
+  const home=friendHouse();out+=glow(home.x,home.y-home.w*.31,home.w*.17)
  }
- if(!snowed()&&!raining())for(let j=0;j<19;j++){
+ if(!snowed()&&!raining())for(let j=0;j<10;j++){
   let a=R(rnd()*W),d=R(L.horizon+rnd()*(H-L.horizon));
   out+='<g class="flies" style="animation-delay:-'+N(rnd()*6)+'s">'+glow(a,d,4.4)+'</g>'
  }
@@ -112,7 +112,7 @@ function cropMarkup({i,x,y}){
   out+=shadow(0,b-1,s*.53,s*.14)+group(0,b,'<g class="'+(['breeze','storm'].includes(sky())?'gust':'')+'" style="animation-delay:-'+(i%5)*.4+'s">'+art(p.id+level,0,0,s,s)+'</g>')
  }
  if(thirst)out+='<g class="float">'+art('drop',size*.27,-size*.007,size*.389,size*.448)+'</g>';
- else if(level===4)out+=star(size*.36,-size*.34,size*.14,i*.47)+star(-size*.39,size*.07,size*.075,i*.22);
+ else if(level===4)out+=star(size*.34,-size*.32,size*.116,i*.47);
  else out+=rect(-size*.35,th*.31,size*.7,3,1.5,'#51331c')+rect(-size*.35+.5,th*.31+.45,X(2,(size*.7-1)*g),2,1,'#aef049');
  return group(x,y,out)
 }
@@ -134,7 +134,7 @@ function cloudBank(x,y,k){
 }
 function butterflies(){
  let out=motionMarkup();
- for(let n=0;n<3;n++){
+ for(let n=0;n<1;n++){
   let x=W*(.2+.27*n),y=H*(.52+n*.12);
   out+=group(x,y,'<g class="buzz" style="animation-delay:-'+(n*5)+'s"><g class="flutter">'+ellipse(-1,-2,2.1,1.6,'#f0ffff',.9)+ellipse(1,-2,2.1,1.6,'#f0ffff',.9)+'</g>'+ellipse(0,0,2.4,1.5,'#4a2517')+ellipse(.35,0,1.05,1.5,'#ffd02f')+'</g>')
  }
@@ -155,12 +155,12 @@ function atmosphere(){
  const w=sky(),winter=dateInfo().index===3,night=daylight()<.26,rain=raining(),snow=snowed(),wind=['storm','breeze','flurry'].includes(w);
  let out='',k=dateInfo().index;seed=S.day*17+121;
  if(S.place===11)return '';
- if(S.place===6||S.place===9)out+=waterGleam(W*.5,H*.34,W*.62,20,H*(S.place===6?.246:.106));
- if(S.place<6&&!winter&&!L.narrow&&!(S.place===1&&S.yard))out+=waterGleam(W*.936,H*.404,W*.075,11);
+ if(S.place===9)out+=waterGleam(W*.5,H*.34,W*.54,8,H*.082);
+ if(S.place<6&&!winter&&!L.narrow&&!(S.place===1&&S.yard))out+=waterGleam(W*.952,H*.409,W*.052,5);
  if(!night&&!rain&&!snow&&S.place!==7&&S.place!==8){
   for(let j=0;j<3;j++)out+=cloudBank(W*(.21+.33*j),H*(.089+.04*(j%2)),j);
   for(let i=0;i<5;i++){
-   out+=group(W*.36+(i-2)*10,H*.194+Math.abs(i-2)*3,'<g class="flight"><g class="wing" style="animation-delay:-'+(i*.13)+'s">'+path('M-4 -1.7 Q-1 -2.5 0 1 Q1 -2.5 4 -1.7','none','stroke="#334367" stroke-width=".92" stroke-linecap="round"')+'</g></g>')
+   out+=group(W*.36+(i-2)*10,H*(S.place===0||S.place===2?.127:.194)+Math.abs(i-2)*3,'<g class="flight"><g class="wing" style="animation-delay:-'+(i*.13)+'s">'+path('M-4 -1.7 Q-1 -2.5 0 1 Q1 -2.5 4 -1.7','none','stroke="#334367" stroke-width=".92" stroke-linecap="round"')+'</g></g>')
   }
   out+='<g class="cloudShadow">'+ellipse(W*.26,H*.60,W*.24,H*.095,'url(#shadow)',.18)+'</g>';
  }
@@ -188,7 +188,7 @@ function atmosphere(){
   }
   if(rain)for(let i=0;i<15;i++)out+=group(rnd()*W,H*(.33+rnd()*.65),'<g class="splash" style="animation-delay:-'+N(rnd()*2)+'s">'+path('M-4 0 a4 1.25 0 1 0 8 0 a4 1.25 0 1 0 -8 0','none','stroke="#c7f1ff" stroke-width=".6"')+'</g>')
  }
- if(k===0||k===2)for(let i=0;i<(wind?34:18);i++){
+ if(k===0||k===2)for(let i=0;i<(wind?18:8);i++){
   let o=k===2?path('M0 3 Q-4 0 -1 -3 Q3 -2 0 3',i%2?'#eb6213':'#f8ad18'):ellipse(0,0,1.7,1,'#ffe6f2',.84);
   out+=group(rnd()*W,rnd()*H,'<g class="drift" style="animation-delay:-'+N(rnd()*7)+'s;animation-duration:'+N((wind?2.2:5)+rnd()*4)+'s">'+o+'</g>')
  }
@@ -225,7 +225,7 @@ function sunsets(){
 function buddySpot(){
  const {narrow,base,top,mid}=L,room=base-top;
  if(S.place===1&&S.yard)return L.petSpot;
- if(S.place===1)return {x:mid,b:L.fy-7,w:narrow?M(44,L.fy-L.hy-16):39};
+ if(S.place===1)return {x:mid,b:L.fy-10,w:narrow?M(39,L.fy-L.hy-18):36};
  if(S.place===11)return {x:W*(S.moveRoom?.252:.748),b:M(.808*H,base-29),w:M(W*.222,H*.241,78)};
  const target=[.5,.83],bias=({0:[.5,.92],2:[.5,.88],6:[.73,.865],7:[.5,.845],8:[.52,.775],9:[.52,.78],10:[.49,.86]})[S.place]||target;
  let best,score=-Infinity;
@@ -307,7 +307,7 @@ function landscape(){
 
 
  sceneStamp=sceneKey();lastLight=lastAnimal=lastField='';lastGardenTick=-1;fx=[];
- screenCanvas.setAttribute('aria-label',places[S.place].name+'. Open Map to travel or swipe sideways.');
+ screenCanvas.setAttribute('aria-label',places[S.place].name+'. Tap the place name for Quick travel or open Map.');
  bedsLayout='';syncBeds()
 }
 function bubble(x,y,id){if(!S.calm)fx.push({x,y,id,start:S.elapsed})}
@@ -333,25 +333,104 @@ function frame(force=false){
   }).join('')
  }
 }
-let travelTween=null;
-function moveTo(dest,direction=0){
- if(!Number.isInteger(dest)||dest<0||dest>=places.length||lakeGame.active||barnGame.active)return;
- const from=S.place;
- closePanel();
- if(from===dest&&sceneStamp===sceneKey())return;
- if(from!==dest)S.lastPlace=from;
- S.place=dest;
- drag=null;scrollSum=0;
- if(travelTween)travelTween.cancel();
- save();hud();resize();
- if(!S.calm&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches&&screenCanvas.animate){
-  const first=direction?{transform:'translateX('+(direction*4)+'%)',opacity:.83}:{opacity:.77};
-  travelTween=screenCanvas.animate([first,{transform:'translateX(0%)',opacity:1}],{duration:direction?145:105,easing:'ease-out'})
+// The live field keeps all its buttons until a swipe actually commits.
+// Only the painted scene moves. Both sides share the existing texture bank.
+let glide=null;
+function stepPlace(direction){return (S.place+places.length+direction)%places.length}
+function motionAllowed(){return !S.calm&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches&&!!screenCanvas.animate&&!!screenCanvas.style}
+function glideOffset(x){return 'translate3d('+N(x)+'px,0,0)'}
+function stopGlide(){
+ const a=glide;if(!a)return;
+ glide=null;
+ for(let anim of a.animations)anim.cancel();
+ a.layer.remove();
+ screenCanvas.style.transform='';
+ $('#beds').classList.remove('inTransit');
+ const hint=$('#tripHint');if(hint)hint.remove()
+}
+function sceneLayer(){
+ const layer=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ layer.setAttribute('class','slidingScene');
+ layer.setAttribute('aria-hidden','true');
+ layer.setAttribute('viewBox','0 0 '+W+' '+H);layer.setAttribute('preserveAspectRatio','none');
+ screenCanvas.after(layer);$('#beds').classList.add('inTransit');
+ return layer
+}
+function paintNext(dest){
+ const original={S,L,plots,spots,orchardPlots,seed,fx};
+ // Rendering the preview must never visit an area, advance a quest or save a game.
+ try{
+  S={...S,place:dest};
+  layout(L.top,L.base);
+  const bank=backdropId(L.narrow),here=loadedBank;
+  if(bank!==here){activateView(bank);activateView(here)}
+  return locationMarkup().replace(/ id="(stock|garden|sunsetLight|night|fx)"/g,'')
+ }finally{
+  ({S,L,plots,spots,orchardPlots,seed,fx}=original)
  }
 }
+function previewGlide(direction,shift){
+ if(!motionAllowed())return;
+ if(glide?.direction!==direction||!glide?.tracking){
+  stopGlide();
+  const dest=stepPlace(direction),drawing=paintNext(dest);
+  const layer=sceneLayer();
+  layer.innerHTML=drawing;
+  const hint=document.createElement('div');
+  hint.id='tripHint';hint.setAttribute('aria-hidden','true');
+  hint.innerHTML=icon(dest===1?'barn':dest===11?'house':places[dest].pic)+'<span>'+places[dest].name+'</span>';
+  gameArea.append(hint);
+  glide={direction,layer,tracking:true,animations:[],offset:0}
+ }
+ glide.offset=clamp(shift,-innerWidth,innerWidth);
+ screenCanvas.style.transform=glideOffset(glide.offset);
+ glide.layer.style.transform=glideOffset(glide.offset+direction*innerWidth)
+}
+function animatePair(a,first,second,ms){
+ a.tracking=false;
+ const opts={duration:ms,easing:'cubic-bezier(.2,.78,.25,1)',fill:'both'};
+ a.animations=[screenCanvas.animate(first,opts),a.layer.animate(second,opts)];
+ a.animations[1].onfinish=()=>{if(glide===a)stopGlide()}
+}
+function snapHome(){
+ const a=glide;if(!a?.tracking)return;
+ $('#tripHint')?.remove();
+ const width=innerWidth*a.direction;
+ animatePair(a,[{transform:glideOffset(a.offset)},{transform:glideOffset(0)}],
+  [{transform:glideOffset(a.offset+width)},{transform:glideOffset(width)}],175)
+}
+function leaveScene(){
+ const layer=sceneLayer(),old=$('#district');
+ const next=document.createElementNS('http://www.w3.org/2000/svg','g');
+ next.id='district';old.replaceWith(next);
+ old.removeAttribute('id');
+ for(const node of old.querySelectorAll('[id]'))if(node.id!=='gable')node.removeAttribute('id');
+ layer.append(old);
+ return {layer,animations:[],tracking:false}
+}
+function moveTo(dest,direction=0){
+ if(!Number.isInteger(dest)||dest<0||dest>=places.length||lakeGame.active||barnGame.active)return;
+ const from=S.place,offset=glide?.tracking&&glide.direction===direction?glide.offset:0;
+ closePanel();stopGlide();drag=null;scrollSum=0;
+ if(from===dest&&sceneStamp===sceneKey())return;
+ const animate=from!==dest&&motionAllowed();
+ const old=animate?leaveScene():null;
+ if(from!==dest)S.lastPlace=from;
+ S.place=dest;
+ save();hud();resize();
+ if(!old)return;
+ glide=old;
+ if(direction){
+  const distance=innerWidth*direction;
+  animatePair(old,[{transform:glideOffset(distance+offset)},{transform:glideOffset(0)}],
+   [{transform:glideOffset(offset)},{transform:glideOffset(-distance)}],clamp(292*(1-M(1,Math.abs(offset)/innerWidth)),120,292))
+ }else{
+  animatePair(old,[{transform:'scale(1.026)'},{transform:'scale(1)'}],[{opacity:1},{opacity:0}],215)
+ }
+}
+function scrollPlace(n){moveTo(stepPlace(n),n)}
 
 
-function scrollPlace(n){moveTo((S.place+places.length+n)%places.length,n)}
 function doPlot(i){
  if(S.place!==1||i<0||i>=capacity())return;
  const p=S.field[i],mode=!p?'plant':ripe(p)?'pick':p.at===null?'water':'wait';

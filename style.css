@@ -536,3 +536,91 @@ nav .atlasButton .icon{padding:.04em}
  .yardTools .yardBtn,.yardTabs .yardBtn{min-height:34px}
 }
 
+
+/* The landscape moves beneath stationary controls. */
+.slidingScene{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-events:none;background:linear-gradient(#a0d6f6 20%,#9ccf44 45%);will-change:transform}
+.slidingScene *{pointer-events:none;animation:none!important}
+#beds.inTransit{opacity:0}
+#beds.inTransit button{pointer-events:none}
+#tripHint{pointer-events:none;position:absolute;bottom:calc(var(--bottom) + 6.6em);left:50%;translate:-50%;background:#163f35ef;color:#fff8d3;border:2px solid #ffeb97;border-radius:40px;padding:.34em 1em .34em .54em;display:flex;gap:.55em;align-items:center;box-shadow:0 4px 12px #16260060;font-size:1.14em;white-space:nowrap}
+#tripHint .icon{width:2.1em;height:2.1em}
+main{--travel-width:clamp(174px,12.65em,246px);overflow:hidden;isolation:isolate}
+#where{display:flex;align-items:stretch;width:var(--travel-width);max-width:none;height:max(46px,3.17em);border-radius:17px}
+#where .stepArea{width:max(44px,2.75em);color:#72370d;border-radius:14px;flex:none;padding:0 0 3px}
+#where .stepArea svg{height:1.6em;width:1.6em}
+#where .areaName{min-width:0;flex:1;padding:0 2px 3px;gap:.3em;background:linear-gradient(#209782,#136d60);color:#fffde9;text-shadow:0 1px 1px #003e32;box-shadow:inset 0 2px #7fd9a9,inset 0 -3px #105846}
+#where button{min-height:100%;height:auto;font-size:max(14px,1em)}
+#where button:active{transform:none;filter:brightness(.89)}
+#goal{max-width:calc(100% - var(--left) - var(--right) - var(--travel-width) - 13px);font-size:1em;min-height:44px;height:max(46px,3.17em);top:calc(var(--top) + 4.7em)}
+#goal.shortGoal span{display:none}
+#goal .icon{display:block}
+#where{top:calc(var(--top) + 4.7em)}
+#prefs{min-width:43px;min-height:43px}
+nav{gap:clamp(5px,.86vw,13px)}
+nav .panel,nav .panel.primary{min-width:5em;height:4.76em;border-radius:1.02em;font-size:1em;padding:.15em .28em .52em;gap:.03em}
+nav .panel .icon,nav .panel.primary .icon{height:2.92em;width:2.92em}
+@media(max-width:690px){
+ nav{font-size:min(3.57vw,16px);gap:1.15vw}
+ nav .panel,nav .panel.primary{min-width:min(17.45vw,82px);height:max(56px,4.73em)}
+ #where .areaName{font-size:14px;gap:3px}
+ #goal{gap:.21em;padding-inline:.35em}
+ #goal span{font-size:.92em}
+}
+@media(max-width:359px){#goal span{display:none}}
+@media(max-height:540px) and (orientation:landscape){
+ nav{font-size:12px;gap:7px}
+ nav .panel,nav .panel.primary{height:4.36em;min-width:5.35em}
+ nav .panel .icon,nav .panel.primary .icon{height:2.45em;width:2.45em}
+}
+@media(min-aspect-ratio: 6/5) and (min-width:560px){
+ #where{left:50%;right:auto;top:calc(var(--top) + .32em);translate:-50%;height:3.4em}
+ #profile{min-width:8.9em;height:3.35em;gap:.24em;padding-right:.58em}
+ #profile>div{min-width:4.4em}
+ #profile .icon{width:3.62em;height:3.62em}
+ #goal{top:calc(var(--top) + .33em);left:calc(var(--left) + 9.8em);height:3.36em;max-width:calc(50% - var(--left) - 17.5em)}
+ .right{gap:.48em}
+ #purse{min-width:5em}
+ header{justify-content:flex-start;gap:.48em}
+ #clock{position:static;margin-left:auto;translate:none;min-width:8.4em;height:3.56em;font-size:.94em;gap:.32em;padding-inline:.48em}
+}
+@media(min-aspect-ratio:6/5) and (min-width:560px) and (max-width:990px){#goal span{display:none}#clock .icon{display:none}}
+@media(min-aspect-ratio:6/5) and (min-width:560px) and (max-height:540px){#goal,#where{top:var(--top)}}
+@media(min-aspect-ratio:6/5) and (min-width:560px) and (max-width:749px){
+ #profile{min-width:0;padding-right:.4em}
+ #profile>div{min-width:3.85em}
+ #goal{left:calc(var(--left) + 9.1em);max-width:calc(50% - var(--left) - 16.9em);padding-inline:.28em}
+ #goal .icon{width:1.69em;height:1.69em}
+ #clock{font-size:12px;min-width:0;padding-inline:.38em}
+ #purse{min-width:0}
+}
+@media(min-aspect-ratio:6/5) and (min-width:560px) and (max-width:619px){
+ #goal .icon{display:none}
+ #purse .icon{width:1.4em}
+}
+#sheet.quickPage{width:min(94vw,32em);background:linear-gradient(165deg,#fff4c7,#ffdd92);max-height:calc(100dvh - env(safe-area-inset-bottom) - env(safe-area-inset-top) - 18px)}
+.quickPage .title{background:linear-gradient(#32aa8f,#147567);color:#fff9d9;min-height:56px;padding:.32em .74em;text-shadow:0 2px #175749;box-shadow:inset 0 3px #8edfc0;border-bottom-color:#105447}
+.quickPage #close{color:var(--ink);text-shadow:none}
+.quickGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.45em}
+.quickPlace{position:relative;min-width:0;padding:5px 2px 8px;display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:clamp(14px,2vmin,19px);gap:.26em;line-height:1.1;border-radius:16px;border:2px solid #c58a46;background:linear-gradient(#f8ffdb,#e4f0aa);box-shadow:inset 0 3px #fffff4,inset 0 -4px #91633821,0 2px #b56b30}
+.quickPlace.zone1{background:linear-gradient(#fffcea,#ffdda2)}
+.quickPlace.zone2{background:linear-gradient(#effffd,#b8e9e7)}
+.quickPlace.zone3{background:linear-gradient(#fff4f1,#ffd7bb)}
+.quickPlace>.icon{height:clamp(38px,7.5dvh,76px);width:91%;filter:drop-shadow(0 3px 1px #68381333)}
+.quickPlace[aria-current]{background:linear-gradient(#21a083,#0a725e);color:white;border-color:#104e43;box-shadow:inset 0 3px #5bd6ad,inset 0 -4px #08433966,0 2px #805322}
+.quickPlace b{position:absolute;top:3px;right:3px;border:1.8px solid #844616;border-radius:50%;background:#ffdf68;display:grid;place-items:center;color:#355621;width:1.65em;height:1.65em}
+.quickPlace b .icon{width:1.28em;height:1.28em}
+.quickPage .actions{flex-wrap:nowrap}
+.quickPage .actions button{padding-inline:5px}
+@media(max-width:370px){.quickPage .actions button{font-size:14px}.quickGrid{gap:5px}.quickPlace{border-radius:11px}}
+@media(max-height:695px){.quickPage .content{padding:8px}.quickPlace{gap:1px;padding-block:3px 6px}.quickPlace>.icon{height:clamp(32px,7dvh,46px)}.quickGrid{gap:6px}.quickPage .actions{margin-top:.51em}}
+@media(orientation:landscape) and (max-height:560px){
+ #sheet.quickPage{width:min(94vw,46em)}
+ .quickGrid{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .quickPlace{flex-direction:row;gap:4px;min-height:44px}
+ .quickPlace>.icon{width:29%;height:clamp(30px,10dvh,46px)}
+ .quickPlace b{width:1.34em;height:1.34em;right:-3px;top:-4px}
+ .quickPage .title{min-height:51px}
+ .quickPage .actions button{min-height:41px}
+ .quickPage .actions{margin-top:7px}
+}
+

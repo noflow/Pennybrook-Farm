@@ -231,14 +231,14 @@ function scenery(){
   out+=fenceRun(house+homeW*.29,y,bx-house-homeW*.29-barnW*.24,16);
   out+=fenceRun(house-homeW*.77,y+1,homeW*.48,17);
   out+=vegetation(house-homeW*.44,hy+2,homeW*.4)+vegetation(bx+barnW*.45,by+2,barnW*.32,true);
-  out+=vegetation(mid-34,y+4,18,true)+vegetation(mid+33,y+4,21);
+  
  }else{
   out+=fenceRun(house+18,hy-11,bx-house-36,12)+vegetation(house-homeW*.47,hy,25)
  }
  out+=farmhouse()+shadow(bx+2,by-3,barnW*.65,barnW*.16)+tile('barn',bx-barnW/2,by-barnW*.9,barnW,barnW*.9);
  const bottom=py+ph/2,back=py-ph/2;
  out+=shadow(mx+1,my-3,shopW*.68,shopW*.17)+tile('shop',mx-shopW/2,my-shopW*.88,shopW,shopW*.88);
- out+=vegetation(mx-shopW*.46,my+2,shopW*.36)+vegetation(mx+shopW*.48,my+2,shopW*.24,true);
+ 
  if(dateInfo().index!==3)out+=ellipse(px,py,pw*.5,ph*.59,'#abd34b',.42);
  out+=fenceRun(px-pw*.46,back,pw*.92,ph*.33);
  for(let s of [-1,1]){
@@ -251,21 +251,13 @@ function scenery(){
  }
  for(let row of plots)out+=bed(row.x,row.y,tw,th,row.i);
  const fl=fy+fh;
- if(!narrow){
-  for(let s of [-1,1]){
-   let x=mid+s*(fw/2+47);
-   out+=fenceRun(x-25,fl+13,50,16)+vegetation(x+20*s,fl+19,37,s>0)+vegetation(x-18*s,fl+14,24);
-   if(W>470)out+=vegetation(x+43*s,fl+16,28,true)
-  }
- }else if(fl+12<H){
-  out+=fenceRun(2,fl+21,mid-19,14)+fenceRun(mid+17,fl+21,mid-19,14)+vegetation(17,fl+23,26)+vegetation(W-11,fl+23,32,true)
- }
+
  if(S.machines.combine&&S.auto){
   let driving=S.elapsed-(S.lastRun??-50)<3;
   let dest=fx0+fw-14;
   out+=group(dest,fl+6,'<g class="'+(driving?'run':'')+'" style="--travel:'+N(32-fw)+'px">'+shadow(0,0,22,4)+art('combine',0,0,43,35)+'</g>')
- }else if(S.tool>=3){
-  let x=narrow?mid+(fw*.31):fx0+fw+21,y=narrow?fl+23:fl+7;
+ }else if(S.tool>=3&&(!narrow||L.base-fl>=30)){
+  let x=narrow?mid+(fw*.31):fx0+fw+21,y=narrow?fl+25:fl+5;
   out+=shadow(x,y,18,4)+art('tractor',x,y,34,30)
  }
  return out
@@ -338,69 +330,68 @@ function signAtFarm(){
  hot('map','Open the map',mid,y-h*.46,h*.89,h+4);
  return shadow(mid,y,h*.56,h*.12)+art('sign',mid,y,h*.95,h)+board(mid,y-1,'Map',26,true,10.5)
 }
+// Arrange shops around an open square and leave the central path free on fair days.
 function townPlan(){
- let {top,base,mid,narrow}=L,r=base-top,y=top+r*.575,d=M(W*.237,140);
- if(!narrow)return [[mid-d,y+3],[mid,y-11],[mid+d,y+3],[mid,top+r*.914]];
- return [[W*.276,top+r*.444],[W*.722,top+r*.444],[W*.276,top+r*.833],[W*.722,top+r*.833]]
+ const {top,base,narrow}=L,r=base-top;
+ const stops=narrow?[[.244,.458],[.756,.458],[.244,.812],[.756,.812]]:[[.177,.604],[.392,.558],[.608,.558],[.823,.604]];
+ return stops.map(([u,v])=>[W*u,top+r*v])
 }
 function townView(){
- const {mid,base,top,narrow}=L,r=base-top,pts=townPlan(),size=narrow?M(W*.37,r*.279):M(W*.193,106,r*.435);
- let y=top+r*.735;
- let out=backMeadow()+pathTo(mid,H,mid,top+r*.43,23)+plaza(mid,y,narrow?W*.40:M(W*.316,179),r*.218);
- if(narrow)out+=pathTo(W*.275,pts[0][1],mid,pts[2][1],10)+pathTo(W*.725,pts[0][1],mid,pts[2][1],10);
- const shopSize=size;
- for(let [i,[x,b]] of pts.entries()){
-  const size=!narrow&&i===3?M(shopSize*.79,r*.32):shopSize;
-  out+=fenceRun(x-size*.55,b-14,size*1.1,size*.16)+vegetation(x-size*.46,b-7,size*.25);
-  out+=shadow(x,b-3,size*.65,size*.14)+art(['store','nursery','workshop','pethouse'][i],x,b,size,size);
-  out+=vegetation(x+size*.47,b,size*.24,true);
-  let title=['Market','Nursery','Workshop','Pets'][i];
-  out+=board(x,b+4,title,narrow?M(size*.89,65):M(83,size*.91),i===0||i===3,narrow?15:16);
-  hot(['market','nursery','workshop','adoption'][i],title,x,b-size*.36,size,size*.99)
+ const {mid,base,top,narrow}=L,r=base-top,pts=townPlan();
+ const sz=narrow?M(W*.325,r*.245):M(W*.171,101,r*.315);
+ const square=top+r*(narrow?.585:.735);
+ let out=backMeadow()+pathTo(mid,H,mid,top+r*.424,16);
+ if(narrow){
+  for(const [x,b] of pts)out+=pathTo(x,b+1,mid,b+1,8)
+ }else{
+  out+=pathTo(pts[0][0],square,pts[3][0],square,11);
+  for(const [x,b] of pts)out+=pathTo(x,square,x,b,9)
  }
-
- for(let side of [-1,1]){
-  let x=mid+side*(narrow?W*.426:M(W*.277,155)),a=top+r*(narrow?.916:.882);
-  out+=vegetation(x,a,narrow?20:41,side>0);
-  if(!narrow)out+=art(side<0?'cart':'basket',x-26*side,a+2,28,25)
+ out+=plaza(mid,square,narrow?W*.247:W*.213,r*(narrow?.102:.106));
+ for(let [i,[x,b]] of pts.entries()){
+  const size=sz*(i===3?.92:1),title=['Market','Nursery','Workshop','Pets'][i];
+  out+=shadow(x,b-2,size*.58,size*.115)+art(['store','nursery','workshop','pethouse'][i],x,b,size,size);
+  const signW=M(80,X(53,sz*.94)),signH=clamp(sz*.218,13,16);
+  out+=board(x,b+5,title,signW,i===0||i===3,signH);
+  hot(['market','nursery','workshop','adoption'][i],title,x,b-size*.39,X(size,signW),size*.86+19)
  }
  return out
+}
+function friendHouse(){
+ const {narrow,mid,top,base}=L,r=base-top;
+ return {x:narrow?mid:W*.317,y:top+r*(narrow?.477:.604),w:narrow?M(W*.493,r*.31):M(W*.258,r*.414)}
 }
 function friendView(i){
- const {narrow,mid,top,base}=L,r=base-top,j=neighbours[i],w=narrow?M(W*.58,r*.345):M(W*.314,r*.556);
- const x=narrow?mid:mid-M(53,W*.119),y=top+r*(narrow?.49:.64),py=top+r*(narrow?.82:.784),px=mid-(narrow?W*.212:W*.205);
- const tx=mid+(narrow?W*.223:W*.198),ty=py+1,sz=M(narrow?W*.292:r*.313,r*.24);
- let out=backMeadow()+pathTo(mid,H,x,y-8,19)+plaza(mid,py-3,narrow?W*.43:M(W*.305,165),r*.15);
- out+=fenceRun(mid-W*.345,y-5,W*.69,17);
- for(let s of [-1,1]){
-  let xx=x+s*w*.61;
-  out+=art(['blossom','young','treeplum'][i],xx,y-4,w*.53,w*.64)+vegetation(xx,y+7,w*.28,s===1)
- }
- out+=shadow(x,y,w*.69,w*.117)+art(places[i+3].pic,x,y,w,w)+vegetation(x+w*.44,y+3,w*.26);
- if(!narrow){
-  out+=art(i===1?'well':i===2?'cart':'basket',mid+W*.075,y-3,60,58);
-  for(let n=0;n<3;n++){
-   let gx=tx+(n-1)*26;
-   out+=bed(gx,y-29,26,19,n)+art(['carrot4','corn4','berry4'][i],gx,y-23,25,24)
-  }
- }
- const h=M(narrow?W*.336:r*.43,r*.34);
+ const {narrow,mid,top,base}=L,r=base-top,j=neighbours[i],{x,y,w}=friendHouse();
+ const py=top+r*(narrow?.808:.779),px=W*(narrow?.253:.547),tx=W*(narrow?.747:.765),ty=py;
+ const h=M(narrow?W*.31:r*.315,r*.29),sz=M(narrow?W*.242:r*.256,r*.217);
+ const center=(px+tx)/2;
+ let out=backMeadow()+pathTo(mid,H,x,y-5,15)+pathTo(tx,ty-4,mid,py-4,9)+pathTo(px,py-4,mid,py-4,9);
+ out+=plaza(center,py-4,narrow?W*.35:W*.167,r*.106);
+ const tree=art(['blossom','young','treeplum'][i],x-w*.584,y-w*.065,w*.435,w*.6);
+ out+=fenceRun(x-w*.61,y-4,w*1.24,w*.18)+tree;
+ out+=shadow(x,y,w*.62,w*.11)+art(places[i+3].pic,x,y,w,w);
+ if(i===0&&S.petStory>=3)out+=art('daisies',x+w*.42,y+5,w*.29);
+ else out+=vegetation(x+w*.45,y+2,w*.216);
  out+=shadow(px,py,h*.39,5)+art('farmer'+(i+1),px,py,h*.82,h);
- if(i===0&&S.petStory>=3){for(let side of [-1,1])out+=art('daisies',x+side*w*.42,y+5,w*.24)}
- let req=request(i);
- out+=board(px,py+7,j.name,narrow?46:57,true)+art(req.id,px+h*.375,py-h*.68,17,17);
- hot('visit:'+i,j.name+'’s order',px,py-h*.39,h*.87,h+15);
+ const req=request(i),bubbleX=px+h*.353,bubbleY=py-h*.852;
+ out+=ellipse(bubbleX,bubbleY,10,10,'#9e5824')+ellipse(bubbleX,bubbleY,9,9,'#fff6cf')+art(req.id,bubbleX,bubbleY+7,14,14);
+ out+=board(px,py+6,j.name,narrow?46:54,true,14);
+ hot('visit:'+i,j.name+'’s order',px,py-h*.39,X(h*.916,46),h+16);
  hot('visit:'+i,'Visit '+j.name,x,y-w*.44,w,w*.9);
- let done=S.helpers[i]===S.day;
- out+=shadow(tx,ty,sz*.65,6)+art(chores[i][2],tx,ty,sz,sz);
- out+=board(tx,ty+6,done?'Done today':'Help out',narrow?61:71,!done);
- hot('favour:'+i,chores[i][0],tx,ty-sz*.33,sz+13,sz+16);
+ const done=S.helpers[i]===S.day;
+ out+=shadow(tx,ty,sz*.59,5)+art(chores[i][2],tx,ty,sz,sz);
+ out+=board(tx,ty+6,done?'Done today':'Help out',narrow?59:66,!done,14);
+ hot('favour:'+i,chores[i][0],tx,ty-sz*.33,X(sz+9,59),sz+16);
  return out
 }
+
+
+function orchardSignY(){return L.top+(L.base-L.top)*(L.narrow?.18:.124)}
 function orchardView(){
  const {top,base,mid,narrow}=L,r=base-top,cols=narrow?2:3,rows=6/cols;
- const dx=narrow?M(W*.386,116):M(W*.218,130),dy=r*(narrow?.268:.397),size=M(dx*.795,dy*.94);
- let y0=base-10-(rows-1)*dy;
+ const dx=narrow?M(W*.386,116):M(W*.218,130),dy=r*(narrow?.253:.374),size=M(dx*.77,dy*(S.orchard?.85:.802));
+ let y0=base-16-(rows-1)*dy;
  let out=backMeadow()+pathTo(mid,H,mid,y0-2,13);
  orchardPlots=[];
  for(let row=0;row<rows;row++){
@@ -416,7 +407,7 @@ function orchardView(){
   }
   for(let s of [-1,1])out+=vegetation(mid+s*(cols*dx*.468),b+4,narrow?19:32,s===1)
  }
- if(!S.orchard)hot('deed','Buy Orchard Hill',mid,top+r*.58,cols*dx,M(r*.83,60));
+ if(!S.orchard)hot('deed','Buy Orchard Hill',mid,orchardSignY(),126,32);
  return out
 }
 function groveMarkup(){
@@ -432,7 +423,7 @@ function groveMarkup(){
   if(stage===3&&S.orchard)out+=star(x+s*.33,b-s*.71,6,i*.54)+star(x-s*.37,b-s*.47,4,i*.21);
   if(S.orchard)out+=board(x,b+3,fruits[tr.id].name,M(size*.95,52),stage===3,12);
  }
- if(!S.orchard)out+=board(L.mid,L.top+(L.base-L.top)*.576,'View orchard land',125,true,22);
+ if(!S.orchard)out+=board(L.mid,orchardSignY(),'View orchard land',104,true,17);
  return out
 }
 
@@ -466,7 +457,7 @@ function extraView(p){
   }
   if(S.fish)out+=art('rod',mid+8,H*.86,M(84,W*.27));
  }else{
-  let w=M(51,W*.22,r*.19),a=wildLoot[p];
+  let w=X(44*W/innerWidth,M(40,W*.18,r*.165)),a=wildLoot[p];
   const coords=p===7?[[.28,.36],[.67,.34],[.5,.56],[.23,.78],[.76,.81]]:[[.22,.52],[.5,.45],[.78,.55],[.35,.84],[.66,.84]];
   for(let i=0;i<a.length;i++){
    let [u,v]=coords[i],x=W*u,y=top+r*v;
@@ -482,7 +473,7 @@ function millLane(){
  const {top,base,narrow,mid}=L,r=base-top;
  let out=backMeadow()+pathTo(mid,H,mid,top+r*.44,15);
  const points=narrow?[[.27,.474],[.736,.474],[.5,.864]]:[[.24,.63],[.51,.585],[.775,.63]];
- let sz=narrow?M(W*.392,r*.275):M(W*.232,r*.54);
+ let sz=narrow?M(W*.336,r*.249):M(W*.20,r*.43);
  for(let [u,v] of points)out+=pathTo(W*u,top+r*v,mid,top+r*v,9);
  for(let i=0;i<3;i++){
   let [u,v]=points[i],x=W*u,b=top+r*v,k=['mill','glass','combine'][i],active=S.machines[k];
@@ -491,7 +482,7 @@ function millLane(){
   if(i===1&&active&&S.glassReady)title='Pick crops';
   out+=shadow(x,b,sz*.58,10);
   out+='<g opacity="'+(active?1:.68)+'">'+art(k,x,b,sz,sz)+'</g>';
-  if(!active)out+=art('toolbox',x+sz*.31,b,sz*.34);
+  if(!active)out+=art('toolbox',x+sz*.335,b,sz*.26);
   if(active&&(title==='Collect'||title==='Pick crops'))out+=star(x+sz*.25,b-sz*.63,10,i);
   out+=board(x,b+6,title,M(sz,86),active,16);
   hot('project:'+k,title+' '+k,x,b-sz*.35,sz,sz*1.09)
@@ -524,22 +515,22 @@ function livingRoom(){
   out+=rect(mid-width*badges.length*.5,y,width*badges.length,4,2,'#8b4719');
   badges.forEach((a,i)=>{out+=art(a,mid+width*(i-(badges.length-1)/2),y,width*.87)})
  }
- let b=base-7;
+ let b=base-16;
  out+=board(mid,b,'Decorate',75,true,16);
  hot('decorate','Decorate the house',mid,b,78,23);
  return out
 }
 function fairScene(){
  let d=dateInfo();if(d.date!==7||S.place!==0)return '';
- let out='',w=M(38,W*.135),mid=W*.5,y=L.top+(L.base-L.top)*.215;
+ let out='',w=X(41*W/innerWidth,M(28,W*.118)),mid=W*.5,y=L.top+(L.base-L.top)*(L.narrow?.169:.164);
  let colors=['#eb4d48','#ffd338','#5cbd6f','#3eaade'];
- for(let i=0;i<17;i++){
-  let x=W*(.1+i*.05),b=y+9*Math.sin(Math.PI*i/16);
+ for(let i=0;i<13;i++){
+  let x=W*(.17+i*.055),b=y+5*Math.sin(Math.PI*i/12);
   out+=path('M'+(x-4)+' '+b+'l4 8 4 -8z',colors[i%4])
  }
  out+=board(mid,y+3,fairNames[d.index],108,true,16);
  spots=spots.filter(s=>s.action!=='map');
- const pos=L.narrow?[[.5,.46],[.5,.66],[.5,.864]]:[[.17,.84],[.666,.81],[.32,.832]];
+ const pos=L.narrow?[[.5,.414],[.5,.586],[.5,.763]]:[[.25,.81],[.5,.742],[.75,.81]];
  pos.forEach(([a,b],i)=>{
   if((S.festival[S.day]||0)&(1<<i))return;
   let x=W*a,yy=L.top+(L.base-L.top)*b;

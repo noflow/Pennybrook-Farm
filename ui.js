@@ -268,12 +268,33 @@ function mapGlyph(){
   path('M65 61 C58 56 42 38 42 26 A23 23 0 1 1 88 26 C88 39 72 56 65 61Z','#fa4532','stroke="#722414" stroke-width="4"')+
   ellipse(65,26,10,10,'#ffefb4')+path('M49 21Q53 9 65 10','none','stroke="#ffae73" stroke-width="4" stroke-linecap="round"'))
 }
-function travelBar(){
- const active=places[S.place],last=previousPlace();
- const arrow='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5L3 12l7 7M4 12h10c5 0 7 2 7 7" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
- const back=last===null?'':'<button class="jumpBack" data-do="backArea" aria-label="Return to '+places[last].name+'" title="Return to '+places[last].name+'">'+arrow+icon(last===1?'barn':last===11?'house':places[last].pic)+'</button>';
- return back+'<button class="areaName" data-do="map" aria-haspopup="dialog" aria-label="Open map. You are at '+active.name+'">'+(S.place===11?'Cottage':active.title)+'<svg aria-hidden="true" viewBox="0 0 16 10"><path d="M2 2l6 6 6-6" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>'
+sections.routes='Quick travel';
+function areaLabel(i){
+ return ['Town','Farm','Orchard','Mia','Finn','Bea','Lake','Woods','Mine','Beach','Mill','Cottage'][i]
 }
+function travelBar(){
+ const arrow=(dir)=>{
+  const left=dir<0,dest=stepPlace(dir);
+  return '<button class="stepArea" data-do="step:'+dir+'" aria-label="'+(left?'Previous':'Next')+' area, '+places[dest].name+'" title="'+places[dest].name+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+(left?'M15 5l-7 7 7 7':'M9 5l7 7-7 7')+'" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>'
+ };
+ return arrow(-1)+'<button class="areaName" data-do="routes" aria-haspopup="dialog" aria-label="Quick travel from '+places[S.place].name+'">'+areaLabel(S.place)+'<svg aria-hidden="true" viewBox="0 0 16 10"><path d="M2 2l6 6 6-6" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>'+arrow(1)
+}
+function quickTravel(){
+ const last=previousPlace(),here=S.place;
+ const names=['Town','My farm','Orchard','Mia’s farm','Finn’s farm','Bea’s farm','Mirror Lake','Woods','Mine','Beach','Mill Lane','Cottage'];
+ const images=['store','barn','treeapple','face1','face2','face3','trout','wood','crystal','shell','mill','house'];
+ const destinations=[1,2,11,0,10,6,7,8,9,3,4,5].map(i=>{
+  const clue=buddy()&&pawDestination()===i;
+  const extra=clue?'Pet adventure':i===0&&dateInfo().date===7?'Festival':i===6&&S.fish?'Resume fishing':'';
+  const current=i===here;
+  return '<button data-do="go:'+i+'" class="quickPlace zone'+(i>=6&&i<=9?2:i>=3&&i<=5?3:i===0||i===10?1:0)+'" aria-label="'+places[i].name+(current?', here':extra?', '+extra:'')+'"'+(current?' aria-current="location"':'')+'>'+
+  icon(images[i])+'<span>'+names[i]+'</span>'+(current?'<b>✓</b>':extra?'<b>'+icon(clue?'pawPrize':i===6?'rod':'fair')+'</b>':'')+'</button>'
+ }).join('');
+ const back=last===null?'':btn('backArea','Back to '+areaLabel(last));
+ return '<div class="quickGrid">'+destinations+'</div>'+actions(back,btn('map',foldedMap()+'Full map',true,'good'))
+}
+
+
 function toolMarkup([id,label,pic],i){
  const badge=id==='bag'?bagTotal():id==='friends'?deliverable():0;
  const main=i===2,atlas=id==='map';
@@ -905,6 +926,8 @@ function hud(){
  $('#purse').innerHTML=icon('coin')+'<b>'+(S.coins>9999?(F(S.coins/100)/10)+'k':S.coins)+'</b>';$('#prefs').innerHTML=icon('gear');
  const [k,n,label,,pic]=currentGoal();
  $('#goal').innerHTML=icon(pic)+'<span>'+label+'</span><b>'+M(S[k]??value(k),n)+'/'+n+'</b>';
+ $('#goal').classList.toggle('shortGoal',S.place!==1);
+ $('#goal').setAttribute('aria-label',label+' · '+M(S[k]??value(k),n)+' of '+n+' · Open goals');
  $('#where').innerHTML=travelBar();
  $('nav').innerHTML=toolsHere().map(toolMarkup).join('')
 }
@@ -1167,6 +1190,7 @@ sheet.addEventListener('click',e=>{
 
 
 function openPanel(id){
+ cancelTravel();sheet.classList.toggle('quickPage',id==='routes');
  if(id!=='map')liveAtlas=null;
  if(panel==='sound'&&id!=='sound')soundMix.endPreview();
  panel=id;ping.classList.remove('on');
@@ -1194,6 +1218,7 @@ function saplingList(inTown){
 function newPanels(){
  const plus=chapterPanel();if(plus!==null)return plus;
  const d=dateInfo();
+ if(panel==='routes')return quickTravel();
  if(panel==='map')return mapContents();
  if(panel==='time')return weatherSummary()+box(info(daylight()<.5?'moon':'sun',d.name+' · Day '+d.date+' of 7','<p>Year '+d.year+' · Day '+S.day+' · '+timeString()+'</p>')+bar(d.date,7)+'<p>'+d.special+'</p>')+
   '<div class="seasons">'+seasons.map((s,j)=>'<div class="'+(d.index===j?'today':'')+'">'+icon(['blossom','sun','pumpkin','milk'][j])+s.name+'</div>').join('')+'</div>'+
@@ -1281,11 +1306,11 @@ function contents(){
 
  if(panel==='profile')return actions(hubButton(),btn('petFamily','My animals'))+actions(btn('journal','Collection'),btn('go:11','Inside cottage'))+box(info('face'+S.look,'Level '+S.level+' farmer','<p>'+S.xp+' / '+nextXP()+' XP</p>'+bar(S.xp,nextXP()))+'<p>Pick your look</p><div class="actions">'+[0,1,2,3,4].map(i=>'<button aria-label="Farmer '+(i+1)+'" class="swatch '+(S.look===i?'chosen':'')+'" data-do="look:'+i+'">'+icon('face'+i)+'</button>').join('')+'</div>')+
   row('field','Your farm','<p>'+capacity()+' plots · '+value('picked')+' crops picked</p>','')+row('heart','Village life','<p>'+value('order')+' deliveries · '+value('sold')+' items sold</p>','')+actions(btn('goal','Farm goals'),btn('home','Visit home'))
- if(panel==='settings')return box(info('butterfly','Farm sound','<p>'+ (S.audio.enabled?'Music, animals and weather':'Sound off')+'</p>')+actions(btn('sound','Sound & music',true,'good'),btn('mute',S.audio.enabled?'Mute all':'Turn on sound')))+box('<h2>Game options</h2>'+actions(btn('calm','Motion '+(S.calm?'off':'on')),btn('slow',S.slow?'Slow days':'Normal days')))+
+ if(panel==='settings')return box(info('butterfly','Farm sound','<p>'+ (S.audio.enabled?'Music, animals and weather':'Sound off')+'</p>')+actions(btn('sound','Sound & music',true,'good'),btn('mute',S.audio.enabled?'Mute all':'Turn on sound')))+box('<h2>Game options</h2>'+actions(btn('calm','Motion '+(S.calm?'off':'on')),btn('slow',S.slow?'Slow days':'Normal days'))+actions(btn('noSwipe','Swipe travel '+(S.noSwipe?'off':'on'))))+
   box(info('bag',canSave?'Saved on this device':'Temporary game',canSave?'<p>Your farm saves automatically in this browser or app. Clearing its data erases your farm.</p>':'<p>Saving is unavailable. Progress will be lost on close.</p>'))+
   actions(btn('guide','How to play'),btn('profile','Your farmer'))+actions(btn('close','Keep farming',true,'good'))
  if(panel==='guide')return [
-  ['sign','You are the farmer','Tap anything to use it. Tap the place name to open the map or use the side arrows.'],
+  ['sign','You are the farmer','Tap the place name for Quick travel. Pick any stop or go back to the last one. Swipe sideways or tap the arrows for nearby places. Tap Map for the illustrated map.'],
   ['bridge','Design farm','Open Build, then Design farm. Move buildings, draw paths or try a plan. The fields stay safe. Save when ready. Tap ponds to go fishing, windmills for Mill Lane or mailboxes to visit friends.'],
   ['pethouse','Animal friends','Tap Pets on your farm or in Town. Name a friend and tap it to play. Follow paw ribbons on the map for a mystery. Tap your portrait to switch pets.'],
   ['calf','Barn families','Cuddle a barn animal and welcome a baby. Care for it on three different days to see it grow.'],
@@ -1299,7 +1324,7 @@ function contents(){
   ['shop','Sell','Visit Town to sell at the Market, buy supplies at the Nursery or upgrade tools at the Workshop.'],
   ['cow','Care','Tap the barn to feed animals. Find eggs, milk Clover or shear Cloud. Try Practice any time.'],
   ['hammer','Grow','Farm to earn XP. Level up to unlock seeds, more land and better tools.'],
-  ['moon','Explore','Tap Map in the bottom corner, then tap any place. The curved arrow takes you back. Swipe sideways for the next stop. Tap the season to sleep.']
+  ['moon','Explore','Tap Map to see the weather and activities. Tap the season to sleep. In Settings you can turn off swiping and use the arrows instead.']
  ].map(([id,title,desc])=>row(id,title,'<p>'+desc+'</p>','')).join('')+actions(btn('close','Play',true,'good'))
  return ''
 }
@@ -1314,6 +1339,7 @@ function actOn(action){
  if(soundMix.action(act,id))return;
  if(petAction(act,id))return;
  if(chapterAction(act,id))return;
+ if(act==='step')return scrollPlace(+id);
  if(act==='backArea'){const last=previousPlace();if(last!==null)moveTo(last);return}
  if(act==='go')return moveTo(+id);
  if(act==='townMarket'){if(S.place!==0)moveTo(0);return openPanel('market')}
@@ -1376,28 +1402,57 @@ function actOn(action){
   case 'paint':S.paint=+id;redraw=true;break;
   case 'buy':if(+ix!==S[id]||!build(id))return;msg=plans[id][+ix][0]+' complete!';redraw=true;closePanel();break;
   case 'sleep':sleepUntilDawn();closePanel();msg='Good morning! '+dateInfo().name+' '+dateInfo().date;redraw=true;break;
-  case 'calm':case 'slow':S[act]=!S[act];break;
+  case 'noSwipe':case 'calm':case 'slow':S[act]=!S[act];break;
  }
  finish(msg,redraw)
 }
 let drag=null,suppress=0,swipeLock=0,scrollSum=0,lastWheel=0;
 const gameArea=$('main');
+function cancelTravel(){
+ if(drag?.axis==='x')suppress=Date.now()+360;
+ drag=null;stopGlide();scrollSum=0
+}
 function pointerStart(e){
- if(sheet.open||e.isPrimary===false||e.button!==0)return;
+ if(e.isPrimary===false){if(drag)cancelTravel();return}
+ if(sheet.open||lakeGame.active||barnGame.active||e.button!==0)return;
  suppress=0;
  if(e.target.closest('header,nav,#goal,#where'))return;
- drag={x:e.clientX,y:e.clientY,id:e.pointerId}
+ if(glide&&!glide.tracking)stopGlide();
+ drag={x:e.clientX,y:e.clientY,id:e.pointerId,at:Date.now(),axis:''}
+}
+function pointerSlide(e){
+ if(!drag||e.pointerId!==drag.id)return;
+ const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+ if(!drag.axis&&Math.hypot(dx,dy)>12){
+  drag.axis=!S.noSwipe&&Math.abs(dx)>Math.abs(dy)*1.38?'x':'y';
+  if(drag.axis==='x'&&gameArea.hasPointerCapture&&!gameArea.hasPointerCapture(e.pointerId)){
+   try{gameArea.setPointerCapture(e.pointerId)}catch{}
+  }
+ }
+ if(drag.axis!=='x')return;
+ if(e.cancelable)e.preventDefault();
+ if(Math.abs(dx)<3){stopGlide();return}
+ previewGlide(dx<0?1:-1,dx)
 }
 function pointerEnd(e){
  if(!drag||e.pointerId!==drag.id)return;
- const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag=null;
- if(Math.abs(dx)>X(34,M(72,innerWidth*.09))&&Math.abs(dx)>Math.abs(dy)*1.32){
-  suppress=Date.now()+475;e.preventDefault();scrollPlace(dx<0?1:-1)
- }else if(Math.hypot(dx,dy)>16)suppress=Date.now()+350
+ const t=drag,dx=e.clientX-t.x,dy=e.clientY-t.y,distance=Math.abs(dx),elapsed=Date.now()-t.at;
+ drag=null;
+ const threshold=clamp(innerWidth*.165,56,154);
+ const flick=distance>=clamp(innerWidth*.075,42,78)&&elapsed<245;
+ const horizontal=!S.noSwipe&&t.axis!=='y'&&distance>Math.abs(dy)*1.32;
+ if(horizontal&&(distance>=threshold||flick)){
+  suppress=Date.now()+460;e.preventDefault();scrollPlace(dx<0?1:-1)
+ }else{
+  if(t.axis||Math.hypot(dx,dy)>12)suppress=Date.now()+360;
+  snapHome()
+ }
 }
 gameArea.addEventListener('pointerdown',pointerStart);
+window.addEventListener('pointermove',pointerSlide,{passive:false});
 window.addEventListener('pointerup',pointerEnd);
-window.addEventListener('pointercancel',()=>{drag=null});
+window.addEventListener('pointercancel',e=>{if(drag&&e.pointerId===drag.id)cancelTravel()});
+window.addEventListener('blur',cancelTravel);
 document.addEventListener('click',e=>{
  if(Date.now()<suppress&&e.detail!==0){e.stopImmediatePropagation();e.preventDefault()}
 },true);
@@ -1405,18 +1460,22 @@ document.addEventListener('click',e=>{
  let button=e.target.closest('button[data-do]');if(button&&!button.disabled)actOn(button.dataset.do)
 });
 gameArea.addEventListener('wheel',e=>{
- if(sheet.open||e.ctrlKey||e.metaKey)return;
- if(Math.abs(e.deltaY)>Math.abs(e.deltaX)&&!e.shiftKey&&!e.deltaMode&&Math.abs(e.deltaY)<80)return;
+ if(sheet.open||S.noSwipe||lakeGame.active||barnGame.active||drag||e.ctrlKey||e.metaKey)return;
+ const delta=e.shiftKey&&!e.deltaX?e.deltaY:e.deltaX;
+ if(!delta||!e.shiftKey&&Math.abs(delta)<Math.abs(e.deltaY)*1.45)return;
  e.preventDefault();
- const now=Date.now(),delta=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY;
- if(now<swipeLock){swipeLock=now+205;return}
- if(now-lastWheel>225||Math.sign(delta)!==Math.sign(scrollSum))scrollSum=0;
- lastWheel=now;scrollSum+=delta*(e.deltaMode===1?18:e.deltaMode===2?100:1);
- if(Math.abs(scrollSum)>=43){scrollPlace(Math.sign(scrollSum));scrollSum=0;swipeLock=now+340}
+ const now=Date.now(),gap=now-lastWheel;lastWheel=now;
+ if(now<swipeLock){swipeLock=X(swipeLock,now+145);return}
+ if(gap>190||Math.sign(delta)!==Math.sign(scrollSum))scrollSum=0;
+ scrollSum+=delta*(e.deltaMode===1?18:e.deltaMode===2?innerWidth:1);
+ if(Math.abs(scrollSum)>=65){scrollPlace(Math.sign(scrollSum));scrollSum=0;swipeLock=now+410}
 },{passive:false});
+
+
 window.addEventListener('keydown',e=>{
  if(barnGame.active||lakeGame.active||e.altKey||e.metaKey||e.ctrlKey)return;
  if(sheet.open){if(panel==='map'&&!e.repeat&&['m','M'].includes(e.key))closePanel();return}
+ if(!e.repeat&&['t','T'].includes(e.key))return openPanel('routes');
  if(['b','B'].includes(e.key)&&!e.repeat)return actOn('backArea');
  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();if(!e.repeat)scrollPlace(e.key==='ArrowRight'?1:-1)}
  if(!e.repeat&&(e.key==='m'||e.key==='M'))openPanel('map')
@@ -1424,7 +1483,7 @@ window.addEventListener('keydown',e=>{
 sheet.addEventListener('cancel',e=>{e.preventDefault();closePanel()});
 sheet.addEventListener('click',e=>{if(panel==='map'&&(e.target===body||e.target===sheet))return closePanel();if(e.target===sheet){let r=sheet.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closePanel()}});
 function loop(now){
- requestAnimationFrame(loop);if(document.hidden||now-prev<(lakeGame.active||barnGame.active?29:45))return;
+ requestAnimationFrame(loop);if(glide?.tracking){prev=now;return}if(document.hidden||now-prev<(lakeGame.active||barnGame.active?29:45))return;
  soundMix.update();
  if(sheet.open&&!['barn','plantInfo','cook','map'].includes(panel)){prev=now;return}
  let dt=prev?M((now-prev)/1000,.35):0;prev=now;
@@ -1440,11 +1499,11 @@ function loop(now){
  if(barnGame.active)barnGame.tick(M(dt,.09));else if(lakeGame.active)lakeGame.tick(M(dt,.09));else frame()
 }
 window.addEventListener('resize',()=>{
- resize();
+ cancelTravel();resize();
  if(panel==='designer'&&sheet.open){stroke=null;render(false)}
  if(panel==='map'&&sheet.open){render(true);$('#atlasExit').focus({preventScroll:true})}
 });window.addEventListener('pagehide',save);
-document.addEventListener('visibilitychange',()=>{save();prev=0});
+document.addEventListener('visibilitychange',()=>{cancelTravel();save();prev=0});
 const musicNames=['spring','summer','autumn','winter'];
 const soundLabels={spring:'Spring',summer:'Summer',autumn:'Autumn',winter:'Winter',cow:'Clover',sheep:'Cloud',hen:'Pip',pup:'Sunny',rain:'Rain',thunder:'Thunder',birds:'Birdsong'};
 const clipFiles={
