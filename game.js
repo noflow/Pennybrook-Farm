@@ -16,7 +16,7 @@ const animals={
 const plans={
  house:[['Build a porch',80,2,'A front porch and picket railings.'],['Add a loft',200,4,'A taller roof and your own flag.'],['Finish the farmhouse',490,7,'A grand home with a golden crest.']],
  land:[['East field',95,2,'Grow 15 crops at once.'],['Hilltop field',235,4,'Space for 18 crops.'],['South field',520,6,'A fourth row, for 24 crops.']],
- tool:[['Wide watering can',60,2,'Water a whole row with one tap.'],['Sprinklers',180,3,'Water seeds and growing crops every morning.'],['Mini tractor',360,5,'Harvest all ripe crops with one tap.'],['Seed drill',580,7,'Plant an entire row with one tap.']],
+ tool:[['Wide watering can',60,2,'Holds 8 squares. Tap a dry crop to water its row. Each dry square uses one measure.'],['River irrigation',150,3,'Connect all your plots to the river. Waters every morning and when you plant.'],['Mini tractor',360,5,'Harvest all ripe crops with one tap.'],['Seed drill',580,7,'Choose one plot or a whole row when you plant.']],
  barn:[['Adopt Cloud',135,3,'A fluffy sheep who grows wool.'],['Feed trough',295,5,'Animals make two items at a time.'],['Cosy barn',440,6,'Automatically feed animals after each collection.']]
 };
 const neighbours=[
@@ -27,8 +27,8 @@ const neighbours=[
 const tasks=[
  ['carrot',3,'Pick 3 carrots','Tap the sparkling orange carrots in your field.','carrot',15],
  ['sold',1,'Sell a harvest','Go to Town, then tap the Market to sell one item.','coin',15],
- ['plant',3,'Plant 3 seeds','Tap empty soil to plant. Carrots are always free. Tap Seeds to switch crops.','seed',15],
- ['water',3,'Water 3 crops','Tap the blue drops on your seedlings. Sprinklers count too!','can',20],
+ ['plant',3,'Plant 3 seeds','Tap a plus sign and choose your seeds. Carrots are always free.','seed',15],
+ ['water',3,'Water 3 crops','Tap the blue drops on your seedlings. Refill your can at the river.','can',20],
  ['care',2,'Feed 2 treats','Tap the barn and give your chicken and cow a treat. Food is free.','hen',25],
  ['order',1,'Help a friend','Tap Friends. Bring a neighbour everything on their list.','friends',30],
  ['built',1,'Upgrade your farm','Open Build to buy a home, field, barn or tool upgrade.','hammer',35],
@@ -122,15 +122,53 @@ function sleepUntilDawn(){
  const harvested=S.autoCount-prior;
  return {...report,harvested}
 }
+// The amount in the can belongs to this farm. Only a pour by hand spends water.
+const pipeMaterials={wood:4,rock:4};
+function canCapacity(tool=S.tool){return tool===0?3:8}
+function refillCan(){
+ if(S.place!==1||S.tool>=2||S.canWater>=canCapacity())return false;
+ S.canWater=canCapacity();inc('refills');return true
+}
+function water(i){
+ if(!Number.isInteger(i)||i<0||i>=capacity()||!thirsty(S.field[i]))return false;
+ if(S.tool>=2||raining())return wetPlot(i);
+ if(!S.canWater)return false;
+ if(!wetPlot(i))return false;
+ S.canWater--;return true
+}
+function pourRow(i){
+ const hits=[];
+ // Always serve the square the player tapped first, even with the last drop.
+ if(!water(i))return hits;
+ hits.push(i);
+ if(S.tool>0)for(let j=0;j<capacity();j++)if(j!==i&&rowOf(j)===rowOf(i)&&water(j))hits.push(j);
+ return hits
+}
+function plantingOrder(i,id,row=false){
+ if(S.place!==1||!Number.isInteger(i)||i<0||i>=capacity()||S.field[i]||
+    !Object.hasOwn(crops,id)||S.level<crops[id].level||(row&&S.tool<4))return null;
+ const indices=[i];
+ if(row)for(let j=0;j<capacity();j++)if(i!==j&&rowOf(i)===rowOf(j)&&!S.field[j])indices.push(j);
+ const stock=S.bulbs[id]||0,paid=X(0,indices.length-stock),cost=paid*crops[id].cost;
+ return {indices,stock,cost,paid,ok:cost<=S.coins}
+}
+function sowOrder(i,id,row=false){
+ const order=plantingOrder(i,id,row);
+ if(!order?.ok)return 0;
+ S.seed=id;
+ for(const j of order.indices)plant(j);
+ return order.indices.length
+}
+
 function plant(i){
  if(!Number.isInteger(i)||i<0||i>=capacity()||S.field[i])return false;
  const id=S.seed,g=crops[id];if(!g||(!(S.bulbs[id]>0)&&S.coins<g.cost)||g.level>S.level)return false;
  if(S.bulbs[id]>0)S.bulbs[id]--;else S.coins-=g.cost;
  S.field[i]=cropStart(id);inc('plant');
- if(S.tool>=2||raining())water(i);
+ if(S.tool>=2||raining())wetPlot(i);
  return true
 }
-function water(i){
+function wetPlot(i){
  const p=S.field[i];if(!thirsty(p))return false;
  p.waterDay=S.day;inc('water');return true
 }
@@ -156,6 +194,7 @@ function dayDefaults(s){
   s.minute=clamp(s.minute,wakeMinute,bedMinute);
   s.daily=1
  }
+ s.canWater=Number.isInteger(s.canWater)?clamp(s.canWater,0,canCapacity(s.tool)):canCapacity(s.tool);
  s.known??=[false,false,false];s.metCount=s.known.filter(Boolean).length;
  s.visitingJobs??={};return s
 }
@@ -187,8 +226,8 @@ function restoreFarm(i){
 function canUpgrade(k){return S.restore>=3||k==='house'||(k==='tool'&&S.restore>=1&&S.tool===0)}
 function farmGoals(){return S.oldGoals?tasks:firstGoals}
 const firstGoals=[
- ['plant',3,'Plant 3 seeds','Tap the plus signs on three soil patches. Your carrot seeds are free.','seed',5],
- ['water',3,'Water 3 crops','Tap each blue drop. Tap the clock to sleep, then water again in the morning.','can',5],
+ ['plant',3,'Plant 3 seeds','Tap a plus sign, then choose Carrot. Plant three plots. Your carrot seeds are free.','seed',5],
+ ['water',3,'Water 3 crops','Tap a blue drop to pour. Your little can holds enough for three plots. Tap the river to refill it.','can',5],
  ['picked',3,'Pick 3 crops','Water on three different days for spring carrots. Sleep after each watering. Tap the sparkling roots when you wake up.','carrot',15],
  ['restore',1,'Open the stand','Tap Build to clear more soil and reopen the little farm stand.','shop',10],
  tasks[1],
@@ -197,7 +236,7 @@ const firstGoals=[
  ['care',1,'Feed Pip','Tap your barn to feed Pip. She will lay eggs overnight.','hen',5],
  ['jobhen',1,'Find the eggs','After feeding Pip, sleep and play Find eggs in the barn.','egg',10],
  ['metCount',2,'Meet someone','Find a second neighbour on the map and say hello.','friends',5],
- ['tomato',3,'Pick 3 tomatoes','Choose tomato seeds and plant three. Water on five days, or four if planted in summer. Rain counts, too!','tomato',15],
+ ['tomato',3,'Pick 3 tomatoes','Tap three empty plots and choose tomato each time. Water on five days, or four if planted in summer. Rain counts, too!','tomato',15],
  ['restore',3,'Open pasture','Tap Build to make room for Clover and the third row of crops.','cow',15],
  ['metCount',3,'Meet all 3','Visit the last studio, bakery or lodge on the Friends list.','heart',10],
  ...tasks.slice(5)
@@ -276,7 +315,7 @@ function sky(day=S.day,time=S.minute){
  return w
 }
 function raining(w=sky()){return ['showers','storm','rain'].includes(w)}
-function waterField(){for(let i=0;i<capacity();i++)if(thirsty(S.field[i]))water(i)}
+function waterField(){for(let i=0;i<capacity();i++)wetPlot(i)}
 const goodsPlus={
  trout:['Rainbow trout',22],goldfish:['Sunfish',30],starfish:['Starfin',88],shell:['Shell',9],wood:['Timber',6],mushroom:['Forest mushroom',12],rock:['Stone',6],crystal:['Crystal',36],treasure:['Treasure',55],jam:['Blueberry jam',105],cheese:['Farm cheese',68],juice:['Apple juice',39],pie:['Pumpkin pie',119]
 };
@@ -783,7 +822,7 @@ function harvest(i){
  add(p.id);inc(p.id);inc('picked');gain(crops[p.id].xp);S.field[i]=null;
  if(p.id==='berry'){
   S.field[i]=cropStart(p.id,true);
-  if(S.tool>=2||raining())water(i)
+  if(S.tool>=2||raining())wetPlot(i)
  }
  return true
 }
@@ -877,5 +916,13 @@ function deliver(i){
 }
 function build(k){
  let d=plans[k]?.[S[k]];if(!canUpgrade(k)||!d||S.level<d[2]||S.coins<d[1])return false;
- S.coins-=d[1];S[k]++;inc('built');gain(10);return true
+ const irrigation=k==='tool'&&S.tool===1;
+ if(irrigation){
+  if(!stocked(pipeMaterials))return false;
+  spend(pipeMaterials)
+ }
+ S.coins-=d[1];S[k]++;inc('built');gain(10);
+ if(k==='tool'&&S.tool===1)S.canWater=canCapacity();
+ if(irrigation)waterField();
+ return true
 }

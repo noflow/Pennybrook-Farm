@@ -241,7 +241,7 @@ function toolsHere(){
  let middle;
  switch(S.place){
   case 0:middle=[['market','Market','shop'],['nursery','Nursery','nursery']];break;
-  case 1:middle=[['seed','Seeds','seed'],['build','Build','hammer']];break;
+  case 1:middle=[['bank','Water','can'],['build','Build','hammer']];break;
   case 2:middle=[[S.orchard?'trees':'deed',S.orchard?'Trees':'Buy land','treeapple'],town];break;
   case 6:middle=[['fish',S.fish?'Resume':'Fish','rod'],['river','Guide','trout']];break;
   case 7:case 8:case 9:middle=[['trail','Explore',places[S.place].pic],['go:10','Mill','mill']];break;
@@ -297,11 +297,12 @@ function quickTravel(){
 
 
 function toolMarkup([id,label,pic],i){
+ if(id==='bank')return waterTab();
  const badge=id==='bag'?bagTotal():id==='friends'?deliverable():0;
  const main=i===2,atlas=id==='map';
  return '<button class="panel '+(main?'primary':atlas?'atlasButton':'')+'" data-do="'+id+'"'+
   (atlas?' aria-label="Map. Travel to another area" aria-haspopup="dialog"':'')+'>'+
-  (atlas?foldedMap():icon(id==='seed'&&S.seed!=='carrot'?S.seed:pic))+label+(badge?'<i>'+badge+'</i>':'')+'</button>'
+  (atlas?foldedMap():icon(pic))+label+(badge?'<i>'+badge+'</i>':'')+'</button>'
 }
 
 // The painted landmarks and their labels share the same large, non-overlapping touch targets.
@@ -474,14 +475,14 @@ function barnMenu(){
  }).join('')+'<p>Finish each game to earn goods. Three stars add one extra item. Practice gives no rewards.</p>'+actions(btn('cat:barn','Barn upgrades'),btn('bag','Your bag'))
 }
 
-Object.assign(sections,{school:'Trick school',adoption:'Pet Centre',petName:'Name your friend',myPet:'My companion',petFamily:'My animals',tricks:'Tricks & ribbons',adventures:'Paw adventures',petGame:'Playtime',welcomePet:'Welcome home!',storyPrize:'Adventure complete!',petFind:'A hidden treasure'});
+Object.assign(sections,{school:'Trick school',adoption:'Town pet shop',petName:'Name your friend',myPet:'My companion',petFamily:'My animals',tricks:'Tricks & ribbons',adventures:'Paw adventures',petGame:'Playtime',welcomePet:'Welcome home!',storyPrize:'Adventure complete!',petFind:'A hidden treasure'});
 let naming=null,petRound=null,petReaction='',petAnim='',petPrize='';
 const petField=(inside,where='')=>'<div class="petField">'+(where?'<img alt="" class="pawLocation '+where+'" src="'+ART[where][2]+'">':'')+inside+'</div>';
 function petArt(k,wear=S.companions[k]?.wear){
  const badge={flower:'blossom',star:'crystal',ribbon:'pawPrize'}[wear];
  return '<span class="petArt">'+icon(petPic(k))+(badge?icon(badge,'petPin'):'')+'</span>'
 }
-function hubButton(){return btn(buddy()?'myPet':'adoption',buddy()?'My pet':'Adopt a pet',true,'good')}
+function hubButton(){return buddy()?btn('myPet','My pet',true,'good'):S.place===0?btn('adoption','Pet shop',true,'good'):''}
 function petChoices(){
  let cards=petKeys.map(k=>{
   let p=petBook[k],mine=S.companions[k],gate=petGate(k),cost=petPrice(k);
@@ -544,7 +545,7 @@ function petHub(){
  '<p>Each activity earns hearts once a day. A favourite earns two. You can always play again.</p>'
 }
 function petFamily(){
- return actions(btn('adoption','Pet Centre',true,'good'),btn('petcare','Barn families'))+
+ return actions(S.place===0?btn('adoption','Pet shop',true,'good'):'',btn('petcare','Barn families'))+(buddy()?'':box(info('pethouse','Town pet shop','<p>Visit the shop in Town to meet your first companion.</p>')))+
   Object.entries(S.companions).map(([k,p])=>row(petPic(k),p.name,'<p>'+petBook[k].breed+' · '+S.bond[k]+' ♥</p>',btn('selectPet:'+k,k===S.lead&&!S.resting?'With you':'Take along',true,k===S.lead?'good':''))).join('')+
   '<p>Bring one companion on your travels. The others stay cosy at home. Nobody loses hearts while you are away.</p>'
 }
@@ -726,7 +727,7 @@ function completeStep(expected,won=false){
 function petAction(act,id){
  const p=buddy(),k=S.lead;
  if(act==='adoption'){
-  if(S.place!==0)moveTo(0);
+  if(S.place!==0)return true;
   openPanel('adoption');return true
  }
  if(act==='meet'||act==='renamePet'||act==='welcomeLittle'){
@@ -750,7 +751,7 @@ function petAction(act,id){
  if(act==='raise'){
   const msg=raiseLittle(id);if(msg)finish(msg,true);return true
  }
- if(act==='myPet'){petReaction=petAnim='';if(!p)return petAction('adoption');openPanel('myPet');return true}
+ if(act==='myPet'){petReaction=petAnim='';if(!p)return true;openPanel('myPet');return true}
  if(!p)return false;
  if(act==='selectPet'&&Object.hasOwn(S.companions,id)){
   S.lead=id;S.resting=false;petReaction=petAnim='';finish('',true);openPanel('myPet');return true
@@ -907,7 +908,7 @@ function syncBeds(){
   let [name,index]=button.dataset.do.split(':'),i=Number(index);
   if(name==='plot'){
    let p=S.field[i];
-   let label=p?(ripe(p)?'Pick '+goods[p.id].name:thirsty(p)?'Water '+goods[p.id].name:goods[p.id].name+' · '+growth[p.id][stageOf(p)]+', watered today, '+p.nights+' of '+p.need+' nights grown'):'Plant '+goods[S.seed].name;
+   let label=p?(ripe(p)?'Pick '+goods[p.id].name:thirsty(p)?'Water '+goods[p.id].name:goods[p.id].name+' · '+growth[p.id][stageOf(p)]+', watered today, '+p.nights+' of '+p.need+' nights grown'):'Choose seeds to plant';
    button.setAttribute('aria-label',label+' on plot '+(i+1))
   }
   if(name==='tree'){
@@ -931,6 +932,7 @@ function clock(){
 function dailyHint(){
  const [key,target,label,,pic]=currentGoal();
  const normal=[pic,label,M(S[key]??value(key),target),target,'goal'];
+ if(S.place===1&&!S.canWater&&S.tool<2&&fieldReport().dry)return ['can','Refill can',0,canCapacity(),'bank'];
  if(S.oldGoals||S.place!==1||S.restore===3)return normal;
  const f=fieldReport();
  if(key==='jobhen'&&S.feed.hen!=null&&!barnReady('hen')&&!f.dry&&!f.ready)return ['moon','Sleep for eggs',0,1,'time'];
@@ -950,7 +952,7 @@ function hud(){
  goal.dataset.do=action;
  goal.innerHTML=icon(pic)+'<span>'+label+'</span><b>'+done+'/'+total+'</b>';
  goal.classList.toggle('shortGoal',S.place!==1);
- goal.setAttribute('aria-label',label+' · '+done+' of '+total+' · '+(action==='time'?'Open calendar':action==='watering'?'Watering guide':'Open goals'));
+ goal.setAttribute('aria-label',label+' · '+done+' of '+total+' · '+(action==='time'?'Open calendar':action==='watering'?'Watering guide':action==='bank'?'Farm river':'Open goals'));
  $('#where').innerHTML=travelBar();
  $('nav').innerHTML=toolsHere().map(toolMarkup).join('')
 }
@@ -970,6 +972,11 @@ const deliverable=()=>neighbours.filter((_,i)=>{if(!knows(i))return false;let {i
 
 function notice(message){
  clearTimeout(timer);(sheet.open?sheet:$('body')).append(ping);
+ ping.style.bottom='';
+ if(!sheet.open&&S.place===1&&L&&!S.yard){
+  const factor=innerHeight/H,open=(L.base-L.fy-L.fh)*factor;
+  if(open<88)ping.style.bottom=R((H-L.fy)*factor+M(50,(L.fy-L.top)*factor*.32))+'px'
+ }
  ping.textContent=message;ping.classList.add('on');timer=setTimeout(()=>ping.classList.remove('on'),2100)
 }
 function finish(msg='',redraw=false){
@@ -1213,6 +1220,7 @@ sheet.addEventListener('click',e=>{
 
 
 function openPanel(id){
+ sheet.classList.toggle('fieldMenu',id==='bank'||id==='sowing');
  sheet.classList.toggle('storyPage',['welcome','letter','morning','bedtime'].includes(id));
  sheet.classList.toggle('mustChoose',id==='welcome'||id==='bedtime');
  cancelTravel();sheet.classList.toggle('quickPage',id==='routes');
@@ -1241,7 +1249,7 @@ function saplingList(inTown){
   return row('tree'+id,f.name,'<p>'+seasons[f.peak].name+' · '+have+' in bag</p>',btn((inTown?'sap:':'plantTree:')+id,stored?'Plant':money(f.cost),!!stored||S.coins>=f.cost,'good'))
  }).join('')
 }
-Object.assign(sections,{welcome:'Pennybrook Farm',morning:'Good morning!',bedtime:'Time for bed',hello:'A new neighbour',rebuild:'Restore the farm',watering:'The old well',farms:'My farms',letter:'A letter from Gran'});
+Object.assign(sections,{welcome:'Pennybrook Farm',morning:'Good morning!',bedtime:'Time for bed',hello:'A new neighbour',rebuild:'Restore the farm',watering:'Watering tips',farms:'My farms',letter:'A letter from Gran'});
 let slept=null;
 function storyPicture(kind){
  const night=kind==='sleep',v=dateInfo().index;
@@ -1273,7 +1281,7 @@ function welcomePage(){
  const first=panel==='welcome';
  return storyPicture('start')+'<div class="paperStory"><div class="postTitle">'+icon('mailbox')+'<span>From Gran’s garden</span></div>'+
  '<h2>Dear little farmer,</h2><p>Remember the summer we grew a carrot as big as your boot? I’ve moved into town to run the flower shop, and I want you to have Pennybrook Farm.</p>'+
- '<p>I left you the cottage key, four little plots and my trusty watering can. The barn needs some love. I bet the neighbours will lend a hand.</p>'+
+ '<p>I left you the cottage key, four little plots and a little can. It waters three squares. Refill it at the river. The barn needs some love. I bet the neighbours will lend a hand.</p>'+
  '<div class="signature">Love, Gran '+icon('heart')+'</div>'+
  (first?actions(btn('continueFarm','Take the key',true,'good')):actions(btn('close','Fold the letter',true,'good')))+'</div>'
 }
@@ -1317,8 +1325,9 @@ function morningPage(){
  const notes=[
   slept?.harvested&&dayLine('combine',slept.harvested+' picked by the combine'),
   f.ready&&dayLine('basket',f.ready+' ready to pick · Look for sparkles'),
+  f.dry&&S.tool<2&&!S.canWater&&dayLine('can','Your can is empty. Tap Refill at the river.'),
   f.dry&&dayLine('drop','Tap the blue drops on '+f.dry+' dry '+(f.dry===1?'plant':'plants')+'.'),
-  f.wet&&dayLine('can',S.tool>=2?'Sprinklers watered your garden.':'The rain watered your garden.'),
+  f.wet&&dayLine('can',S.tool>=2?'Irrigation watered your garden.':'The rain watered your garden.'),
   jobs&&dayLine('barn',jobs===1?'One barn game is ready.':jobs+' barn games are ready.'),
   d.date===7&&dayLine('fair','The town festival is today!')
  ].filter(Boolean);
@@ -1357,11 +1366,11 @@ function restoreCard(){
 function restorationMenu(){
  return balance('Farm repairs')+restoreCard()+
  '<div class="repairTrail">'+restoration.map((p,i)=>'<div class="'+(i<=S.restore?'active':'')+'">'+icon(p.pic)+'<span>'+(i<S.restore?'✓ ': '')+p.short+'</span></div>').join('')+'</div>'+
- '<p>Open the pasture to unlock farm design, bigger fields, sprinklers and machines.</p>'+
+ '<p>Open the pasture to unlock farm design, bigger fields, irrigation and machines.</p>'+
  actions(btn('upgrades','Upgrades'),btn('friends','Neighbours'))+actions(btn('close','Back to farm'))
 }
 function guideWater(){
- return box(info('can','One drink a day','<p>Tap the blue drop on each crop. A green check means it has water for today.</p>'))+
+ return (S.place===1?actions(btn('bank',S.tool>=2?'River irrigation':'River · '+S.canWater+' / '+canCapacity()+' left',true,'good')):'')+box(info('can','One drink a day','<p>Tap the blue drop on each crop. A green check means it has water for today. Tap Refill by the river or the can below to fill up.</p>'))+
  box(info('moon','One step each night','<p>Tap the clock to sleep when you’re done. Water again tomorrow. A dry plant waits safely until you water it.</p>'))+
  box(info('carrot','Spring carrots','<p>Water on three days. Pick the sparkling carrots on the fourth morning.</p>'))+
  actions(btn('time','Clock'),btn('go:1','Farm',true,'good'))
@@ -1396,7 +1405,7 @@ function dayAction(act,id){
  if(act==='continueFarm'){
   if(panel!=='welcome')return true;
   const start=S.intro==='letter';S.intro='';save();closePanel(true);
-  if(start)notice('Tap a + to plant a carrot.');
+  if(start)notice('Tap a + and choose Carrot.');
   return true
  }
  if(act==='sleep'){
@@ -1430,13 +1439,15 @@ function dayAction(act,id){
   return true
  }
  if((act==='design'||act==='build'||act==='garage'||act==='project')&&S.restore<3||
-    (act==='barn'||act==='petcare')&&!hasAnimal('hen')||act==='cat'&&!canUpgrade(id)){
+    (act==='barn'||act==='petcare')&&!hasAnimal('hen')||act==='cat'&&id!=='tool'&&!canUpgrade(id)){
   openPanel('rebuild');return true
  }
  return false
 }
 
 function newPanels(){
+ if(panel==='bank')return riverPage();
+ if(panel==='sowing')return seedList(true);
  const daily=dayPages();if(daily!==null)return daily;
  const plus=chapterPanel();if(plus!==null)return plus;
  const d=dateInfo();
@@ -1454,10 +1465,7 @@ function newPanels(){
    '<p>'+({carrot:'Look for the orange root under the leaves.',tomato:'Yellow flowers turn into green fruit. Pick when red.',corn:'Tassels and silk appear before the ears fill out.',berry:'Berry bushes grow back after picking. Water again or clear the bush to plant something else.',pumpkin:'A flower grows on a vine, then the young pumpkin turns from green to orange.'})[id]+'</p>'+
    (p.established&&!ripe(p)?actions(btn('clearBush','Clear bush')):'')+actions(btn('close','Back'),ripe(p)?btn('pickNow','Harvest',true,'good'):thirsty(p)?btn('rewater','Water',true,'good'):btn('time','Bedtime',true,'good'))
  }
- if(panel==='seed')return balance('Tap soil to plant')+Object.entries(crops).map(([id,g])=>{
-  let ready=g.level<=S.level,own=S.bulbs[id]||0;
-  return row(id,g.name,'<p>'+growTime(id)+' watered nights · '+salePrice(id)+' coins'+(d.fast.includes(id)?' · In season':'')+'</p>',btn('choose:'+id,!ready?'Level '+g.level:(S.seed===id?'✓ ':'')+(own?own+' left':g.cost?money(g.cost):'Free'),ready&&(own>0||S.coins>=g.cost),S.seed===id?'good':''))
- }).join('')+'<p>Water once each day, then sleep. Dry days pause growth. Carrot seeds are free.</p>'+actions(btn('seedShop','Buy seed packs'));
+ if(panel==='seed')return seedList(false);
  if(panel==='nursery'){
   let seeds=shopTab==='crops';
   return balance('Town nursery')+'<div class="tabs">'+tab('tab:crops','Seed packs',seeds)+tab('tab:trees','Fruit trees',!seeds)+'</div>'+
@@ -1516,6 +1524,7 @@ function contents(){
   let k=category,done=S[k],labels={house:'House',land:'Fields',tool:'Tools',barn:'Barn'},pics={house:'house',land:'field',tool:'can',barn:'cow'};
   return (S.restore<3?actions(btn('rebuild','Farm repairs',true,'good')):'<button class="yardEntry" data-do="design">'+icon('bridge')+'<span>Design farm<b>Move buildings · Paths · Paint</b></span><strong>›</strong></button>'+actions(btn('go:10','Mill Lane'),btn('garage','Machines')))+balance('Level '+S.level)+'<div class="tabs">'+Object.keys(plans).map(j=>tab('cat:'+j,labels[j],j===k)).join('')+'</div>'+
    plans[k].map(([name,cost,level,desc],j)=>{
+    if(k==='tool')return toolCard(j);
     let met=canUpgrade(k)&&level<=S.level&&S.coins>=cost,locked=j>done;
     return box(info(pics[k],name,'<p>'+desc+'</p>')+(j<done?'<p class="done">Built!</p>':'<div class="line"><span>Level '+level+' · '+money(cost)+'</span>'+btn('buy:'+k+':'+j,!canUpgrade(k)?'Repair first':locked?'Next':S.level<level?'Level '+level:S.coins<cost?'Need '+(cost-S.coins):'Build',met&&!locked,'good')+'</div>'))
    }).join('')+(k==='land'?actions(btn('go:2',S.orchard?'Visit orchard':'Orchard Hill · level 3')):k==='house'?actions(btn('home','Paint your home')):k==='barn'?actions(btn('barn','Visit animals')):'')
@@ -1534,15 +1543,15 @@ function contents(){
   ['sign','You are the farmer','Tap the place name for Quick travel. Pick any stop or go back to the last one. Swipe sideways or tap the arrows for nearby places. Tap Map for the illustrated map.'],
   ['mailbox','A fresh start','Tap Build to restore the farm stand, fix the barn and open the pasture. Visit the bakery, lodge and studio to meet your neighbours.'],
   ['bridge','Design farm','Open Build, then Design farm. Move buildings, draw paths or try a plan. The fields stay safe. Save when ready. Tap ponds to go fishing, windmills for Mill Lane or mailboxes to visit friends.'],
-  ['pethouse','Animal friends','Tap Pets on your farm or in Town. Name a friend and tap it to play. Follow paw ribbons on the map for a mystery. Tap your portrait to switch pets.'],
+  ['pethouse','Animal friends','Visit the Pet shop in Town to adopt a companion. Name a friend and tap it to play. Follow paw ribbons on the map for a mystery. Tap your portrait to switch pets.'],
   ['calf','Barn families','Cuddle a barn animal and welcome a baby. Care for it on three different days to see it grow.'],
   ['rod','Explore','Visit the Guide at Mirror Lake to find seasonal fish and legends. Cast in green, hook on a bite and let go before red. Gather wood, crystals and shells at the woods, mine and beach.'],
   ['mill','Make things','Use wood and stone to restore the mill. Make pies or juice in your cottage kitchen.'],
   ['fair','Festivals','On day seven of each season, look for three glowing tokens in Town. Tap the clock to check the weather.'],
   ['treeapple','Orchard Hill','Reach level 3 and save 150 coins. Buy the land to plant fruit trees.'],
   ['carrot','Pick','Tap sparkling crops. Tap your bag to see what you picked.'],
-  ['seed','Plant','Choose Seeds, then tap a plus on empty soil. Carrots are free.'],
-  ['drop','Water','Water on several days. Each watered night grows the crop one step. Tap a watered plant to see the stages and nights left.'],
+  ['seed','Plant','Tap a plus on empty soil and choose seeds. Carrots are free. Get seed packs at the Town nursery.'],
+  ['drop','Water','Tap a blue drop. Refill your can at the river. A watered plant grows one step each night. Upgrade your can and build river irrigation in Tools.'],
   ['shop','Sell','Visit Town to sell at the Market, buy supplies at the Nursery or upgrade tools at the Workshop.'],
   ['cow','Care','Feed your animals. Sleep, then play to find eggs, milk Clover or shear Cloud. Practice any time.'],
   ['hammer','Grow','Farm to earn XP. Level up to unlock seeds, more land and better tools.'],
@@ -1554,8 +1563,155 @@ function render(reset){
  let pos=reset?0:body.scrollTop;
  $('#section').textContent=panel==='confirm'?'Sell everything?':sections[panel];body.innerHTML=contents();body.scrollTop=pos
 }
+Object.assign(sections,{sowing:'Plant seeds',bank:'Farm river'});
+let drillRow=false;
+function choosePlot(i){
+ if(S.place!==1||S.field[i]||i<0||i>=capacity())return;
+ chosenPlot=i;drillRow=false;openPanel('sowing')
+}
+function seedList(here){
+ const i=chosenPlot,drill=here&&S.tool>=4;
+ const title=here?'Plot '+(i+1)+' · Choose seeds':'Your seed bag';
+ let out=balance(title);
+ if(drill){
+  const n=plantingOrder(i,'carrot',true)?.indices.length||0;
+  if(n>1)out+='<div class="tabs drillChoice">'+tab('drill:one','One plot',!drillRow)+tab('drill:row','Row of '+n,drillRow)+'</div>'
+ }
+ const entries=Object.entries(crops);
+ out+='<div class="seedChoices">';
+ for(const [id,crop] of entries){
+  if(crop.level>S.level)continue;
+  const order=here?plantingOrder(i,id,drillRow):null;
+  const owned=S.bulbs[id]||0,days=growTime(id);
+  const stock=crop.cost?owned+' in bag':'Free seeds';
+  const price=order?.cost||0;
+  const name=order?.indices.length>1?'Plant '+order.indices.length:'Plant';
+  const label=here?(price?name+' · '+money(price):name):'Find plot';
+  const note=price?(owned?'Use '+owned+' + buy '+order.paid:'Buy '+order.paid):stock;
+  const meta=(here?note:stock)+' · '+days+' nights';
+  const can=here?order?.ok:fieldReport().empty>0;
+  const action=here?'sow:'+id:'useSeed:'+id;
+  out+='<button class="seedChoice" data-do="'+action+'" '+(can?'':'disabled')+'>'+
+    '<span class="seedPic">'+icon(id)+'</span><span class="seedName">'+crop.name+'<small>'+meta+'</small></span>'+
+    '<span class="sowPrice">'+(can?label:here?'Need '+money(price-S.coins):'Full')+'</span></button>'
+ }
+ out+='</div>';
+ const next=entries.find(([,g])=>g.level>S.level);
+ if(next)out+='<div class="nextSeed">'+icon(next[0])+'<span>'+next[1].name+' seeds at level '+next[1].level+'</span></div>';
+ out+='<p class="seedNote">'+(here?(S.tool>=2?'Irrigation waters new seeds right away.':raining()?'The rain waters new seeds for free.':'Tap a blue drop after planting to water.'):'Tap a plus on your farm to choose what grows there.')+'</p>';
+ return out+actions(btn('seedShop','Town nursery'),btn('close','Back'))
+}
+function waterTab(){
+ const auto=S.tool>=2,n=S.canWater,total=canCapacity();
+ const label=auto?'River irrigation is on':n+' of '+total+' squares left. Refill at the farm river';
+ return '<button class="panel primary canTab'+(!auto&&!n?' canEmpty':'')+'" data-do="bank" aria-label="'+label+'">'+
+ (auto?icon('drop'):icon('can',S.tool===1?'upgradedCan':''))+
+ '<span>'+(auto?'Auto':n?n+' / '+total:'Refill')+'</span>'+
+ (auto?'':'<b aria-hidden="true" style="--amount:'+N(100*n/total)+'%"></b>')+'</button>'
+}
+function riverScene(){
+ // Paint a close-up of the landing, using this season's actual farm backdrop.
+ const bg=backdropId(false);
+ let view='<defs><linearGradient id="flowWater" x2="0" y2="1"><stop stop-color="#197fb8"/><stop offset="1" stop-color="#42e4d3"/></linearGradient></defs>'+
+  '<image href="'+ART[bg][2]+'" x="-376" y="-87" width="850" height="437" preserveAspectRatio="none"/>'+
+  path('M-10 62 Q72 43 158 74 T292 68 Q341 49 420 53 L420 190 H-10Z','url(#flowWater)','stroke="#e6d485" stroke-width="5"');
+ for(let j=0;j<22;j++){
+  const x=j*47%413,y=82+j*13%72;
+  view+=group(x,y,'<g class="riverWave" style="animation-delay:-'+N(j*.17)+'s">'+path('M-10 0 q5 -3 10 0 t11 0','none','stroke="#edffff" stroke-width="2.4" stroke-linecap="round" opacity=".67"')+'</g>')
+ }
+ view+=art('rock',384,79,90,61)+art('bush',340,65,84,62)+art('rock',295,83,52,31)+art('daisies',360,79,65,44);
+ view+=art('bush',18,78,112,82)+art('rock',61,78,64,38)+art('tulips',29,86,59,46);
+ view+=path('M-20 127L114 126L170 188H-20Z','#205370','opacity=".57"');
+ for(let j=0;j<6;j++){
+  let x=R(j*24-49);
+  view+=group(x,110,path('M0 0 H24 L57 57 H25Z',j%2?'#e39a4e':'#ffc672','stroke="#8a4c2f" stroke-width="2.4" stroke-linejoin="round"')+
+   path('M4 4h17 M10 8l7 15 M19 16l13 26','none','stroke="#fff0ac" stroke-width="2" stroke-linecap="round" opacity=".72"')+ellipse(15,6,2.4,2,'#875031'))
+ }
+ view+=art('bush',406,189,141,78)+art('daisies',379,168,74,66);
+ const auto=S.tool>=2;
+ if(auto)view+=art('bridge',206,135,171,92);
+ else view+=ellipse(102,123,54,8,'#4f3029',.28)+group(102,123,'<g class="dipCan"><g transform="scale(-1 1)" class="'+(S.tool===1?'upgradedCan':'')+'">'+art('can',0,0,108,93)+'</g></g>')+group(148,132,'<g class="fillSplash">'+path('M0 0l4 -9 M10 3l10 -5 M-10 1l-2 -6','none','stroke="#f4ffff" stroke-width="4" stroke-linecap="round"')+'</g>');
+ return '<svg class="riverScene" viewBox="0 0 400 160" preserveAspectRatio="xMinYMid slice" aria-hidden="true">'+view+'</svg>'
+}
+function riverPage(){
+ const n=S.canWater,auto=S.tool>=2,cap=canCapacity(),full=n>=cap;
+ const name=auto?'River irrigation':S.tool===1?'Wide watering can':'Little watering can';
+ const sub=auto?'Your plots are watered every morning and whenever you plant. No refills needed.':S.tool===1?'Tap a dry square to water its row. Each dry square uses one measure.':'Tap a blue drop to water one square. Your can holds enough for three squares.';
+ const amount=auto?'On':n+' / '+cap;
+ let gauge='';
+ if(!auto)for(let i=0;i<cap;i++)gauge+='<i class="'+(i<n?'filled':'')+'"></i>';
+ return '<div class="landing">'+riverScene()+
+  '<div class="canContents"><div class="line"><h2>'+name+'</h2><b>'+amount+'</b></div>'+
+  (auto?'':'<div class="waterGauge">'+gauge+'</div>')+'<p>'+sub+'</p>'+
+  actions(auto||full?btn('close',auto?'Back to farm':'Can full · Back to farm',true,'good'):btn('refill',icon('drop')+'Fill at the river',true,'good'))+'</div></div>'+
+  actions(btn('watering','Watering tips'),btn('cat:tool',auto?'Equipment':'Upgrades'))
+}
+function toolCard(j){
+ const [name,cost,level,desc]=plans.tool[j],owned=j<S.tool,pipe=j===1;
+ const pic=['can','drop','tractor','seed'][j];
+ let reason='';
+ if(j>S.tool)reason='You’ll need '+['','a wide watering can','river irrigation','a mini tractor'][j]+' first.';
+ else if(!canUpgrade('tool'))reason=S.restore?'Open the pasture first.':'Reopen the farm stand first.';
+ else if(S.level<level)reason='Reach level '+level+'.';
+ else if(S.coins<cost)reason='Save '+(cost-S.coins)+' more coins.';
+ else if(pipe&&!stocked(pipeMaterials))reason='Gather the materials below.';
+ const title=info(pic,name,'<p>'+desc+'</p>');
+ if(owned)return box(title+'<p class="done">'+(pipe?'Connected to the river':'Owned')+' ✓</p>');
+ const supplies=pipe?'<div class="supplyTrip">'+Object.entries(pipeMaterials).map(([k,num])=>
+  '<button data-do="go:'+(k==='wood'?7:8)+'" class="'+(count(k)>=num?'enough':'')+'">'+icon(k)+'<span>'+M(count(k),num)+' / '+num+'<small>'+(k==='wood'?'Woods':'Mine')+' ›</small></span></button>').join('')+'</div>':'';
+ return box(title+(reason?'<p class="toolReason">'+reason+'</p>':'')+supplies+
+  '<div class="line"><span>Level '+level+' · '+money(cost)+'</span>'+btn('buy:tool:'+j,pipe?'Build':'Buy',!reason,'good')+'</div>')
+}
+function gardenAction(act,id){
+ if(act==='bank'){
+  if(S.place===1)openPanel('bank');return true
+ }
+ if(act==='refill'){
+  if(panel==='bank'&&refillCan()){
+   save();hud();
+   const landing=$('.landing');
+   const done=()=>{
+    if(panel!=='bank'||!sheet.open||landing!==$('.landing'))return;
+    closePanel();notice('Can full! '+S.canWater+' squares to water.');
+    if(motionAllowed())$('.canTab')?.classList.add('justFilled')
+   };
+   if(motionAllowed()&&landing){
+    landing.classList.add('filling');
+    landing.querySelector('.line b').textContent=S.canWater+' / '+canCapacity();
+    landing.querySelectorAll('.waterGauge i').forEach((e,j)=>{e.classList.add('filled');e.style.transitionDelay=(.32*j/canCapacity())+'s'});
+    const button=landing.querySelector('button');button.disabled=true;button.textContent='Can full!';
+    setTimeout(done,600)
+   }else done()
+  }
+  return true
+ }
+ if(act==='drill'){
+  if(panel==='sowing'&&S.tool>=4){drillRow=id==='row';render(false)}
+  return true
+ }
+ if(act==='sow'){
+  if(panel!=='sowing')return true;
+  const n=sowOrder(chosenPlot,id,drillRow);
+  if(n){
+   closePanel();
+   finish((n>1?n+' plots planted':crops[id].name+' planted')+(S.tool>=2?' · Irrigated':raining()?' · Rain watered it':' · Tap the blue drop'))
+  }else render(false);
+  return true
+ }
+ if(act==='useSeed'){
+  if(Object.hasOwn(crops,id)&&S.level>=crops[id].level){
+   const i=S.field.findIndex((p,j)=>!p&&j<capacity());
+   if(i<0){notice('No open plots yet');return true}
+   moveTo(1);choosePlot(i)
+  }
+  return true
+ }
+ return false
+}
+
 function actOn(action){
  const [act,id,ix]=action.split(':');
+ if(gardenAction(act,id))return;
  if(dayAction(act,id))return;
  if(act==='design')return beginDesign();
  if(act==='yard')return yardAction(id,ix);
@@ -1589,7 +1745,7 @@ function actOn(action){
   closePanel();return finish(fruits[id].name+' tree planted!')
  }
  if(act==='repot'){if(liftTree(chosenTree)){closePanel();finish('Sapling returned to your bag')}return}
- if(act==='useSeed'){if(S.bulbs[id]>0){S.seed=id;moveTo(1);notice('Tap empty soil to plant '+(id==='berry'?'blueberries':crops[id].name.toLowerCase()))}return}
+
  if(act==='pack'){if(buyPack(id)){S.seed=id;finish('Added 5 '+goods[id].name.toLowerCase()+(id==='berry'?' cuttings':' seeds'))}return}
  if(act==='sap'){if(buySapling(id))finish(fruits[id].name+' sapling in your bag');return}
  if(act==='tab'||act==='treeShop'||act==='seedShop'){
@@ -1603,7 +1759,7 @@ function actOn(action){
   closePanel();
   if(ripe(p))return doPlot(chosenPlot);
   if(act==='clearBush'&&p.established){S.field[chosenPlot]=null;return finish('Ready to plant')}
-  if(water(chosenPlot))return finish('Bush watered!')
+  if(act==='rewater')return handWater(chosenPlot)
   return
  }
  if(act==='plot')return doPlot(+id);
@@ -1612,14 +1768,14 @@ function actOn(action){
  if(act in sections)return openPanel(act);
  let msg='',redraw=false;
  switch(act){
-  case 'choose':if(S.level<crops[id].level)return;S.seed=id;closePanel();msg=goods[id].name+' seeds · Tap empty soil';break;
+
   case 'sell':case 'stack':{if(S.place!==0)return;let v=sell(id,act==='sell'?1:count(id));if(v)msg='+'+v+' coins';break}
   case 'sellall':{if(S.place!==0)return;let total=allCoins();for(let g of have())sell(g,count(g));openPanel('market');msg='+'+total+' coins';break}
   case 'deliver':{if(S.place!==3+Number(id))return;let p=deliver(+id);redraw=!!p;if(p)msg=neighbours[id].name+' says thanks! +'+p+' coins';break}
   case 'care':if(barnReady(id)){barnGame.open(id,false);return}msg=care(id);if(msg)soundMix.petSound(id);break;
   case 'look':S.look=+id;break;
   case 'paint':S.paint=+id;redraw=true;break;
-  case 'buy':if(+ix!==S[id]||!build(id))return;msg=plans[id][+ix][0]+' complete!';redraw=true;closePanel();break;
+  case 'buy':if(+ix!==S[id]||!build(id))return;msg=id==='tool'&&ix==='1'?'Irrigation connected! All plots watered.':plans[id][+ix][0]+' complete!';redraw=true;closePanel();break;
 
   case 'noSwipe':case 'calm':case 'slow':S[act]=!S[act];break;
  }

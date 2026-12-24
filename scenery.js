@@ -169,7 +169,7 @@ function yardArt(p,g,design,editing=false){
  if(!editing){
   const actions={stable:['barn','Visit the barn'],market:['townMarket','Sell in town'],cottage:['go:11','Go inside the cottage'],pasture:['barn','Care for animals'],
    pond:['go:6','Go to Mirror Lake'],bridge:['go:6','Cross to Mirror Lake'],mailbox:['friends','Visit neighbours'],
-   windmill:['go:10','Visit Mill Lane'],picnic:['cook','Open the kitchen'],swings:[buddy()?'myPet':'adoption','Pet friends'],slide:[buddy()?'myPet':'adoption','Pet friends']};
+   windmill:['go:10','Visit Mill Lane'],picnic:['cook','Open the kitchen'],swings:buddy()?['myPet','Play with your pet']:null,slide:buddy()?['myPet','Play with your pet']:null};
   if(actions[id])hot(...actions[id],x,y,w*.98,h*.98);
   if(id==='cottage')return farmhouse();
   if(id==='pal'){
@@ -248,7 +248,7 @@ function scenery(){
  const bottom=py+ph/2,back=py-ph/2;
  if(S.restore===0){
   out+=shadow(mx,my-2,shopW*.53,6)+art('well',mx,my,shopW*.94)+art('daisies',mx-shopW*.32,my+2,shopW*.34);
-  hot('watering','Watering guide',mx,my-shopW*.33,shopW,shopW*.89)
+  hot('watering','How to water crops',mx,my-shopW*.33,shopW,shopW*.89)
  }else out+=shadow(mx+1,my-3,shopW*.68,shopW*.17)+tile('shop',mx-shopW/2,my-shopW*.88,shopW,shopW*.88);
  
  if(!hasAnimal('hen')){
@@ -284,7 +284,7 @@ function scenery(){
 
 // Rooms use the same coordinates for painted objects and touch targets.
 const places=[
- {title:'Town',name:'Pennybrook Town',pic:'store',tip:'Pet Centre, shopping and selling'},
+ {title:'Town',name:'Pennybrook Town',pic:'store',tip:'Pet shop, shopping and selling'},
  {title:'Farm',name:'My farm',pic:'house',tip:'Crops and animals'},
  {title:'Orchard',name:'Orchard Hill',pic:'treeapple',tip:'Grow fruit trees'},
  {title:'Mia',name:'Mia’s farm',pic:'bakery',tip:'The bakery'},
@@ -368,7 +368,7 @@ function townView(){
  }
  out+=plaza(mid,square,narrow?W*.247:W*.213,r*(narrow?.102:.106));
  for(let [i,[x,b]] of pts.entries()){
-  const size=sz*(i===3?.92:1),title=['Market','Nursery','Workshop','Pets'][i];
+  const size=sz*(i===3?.92:1),title=['Market','Nursery','Workshop','Pet shop'][i];
   out+=shadow(x,b-2,size*.58,size*.115)+art(['store','nursery','workshop','pethouse'][i],x,b,size,size);
   const signW=M(80,X(53,sz*.94)),signH=clamp(sz*.218,13,16);
   out+=board(x,b+5,title,signW,i===0||i===3,signH);

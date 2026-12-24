@@ -681,3 +681,77 @@ nav .panel .icon,nav .panel.primary .icon{height:2.92em;width:2.92em}
  .storyPage .signature{font-size:1.05em}
  .storyPage .dayLine{padding:.17em .48em}
 }
+
+/* Seed packets and river. */
+#sheet.fieldMenu{width:min(94vw,28em)}
+#sheet.fieldMenu .title{background:linear-gradient(#29a98c,#10665b);color:#fffadc;text-shadow:0 2px #124335;box-shadow:inset 0 3px #88dfb8;padding:.4em .72em}
+.fieldMenu .title #close{color:#5b2914}
+.fieldMenu .content{background:linear-gradient(#fff2c6,#ffdd9d)}
+.seedChoices{display:grid;gap:.43em}
+.seedChoice{display:flex;align-items:center;text-align:left;gap:.6em;background:linear-gradient(#fffdf0,#fff4d2);border:2px solid #d39a58;box-shadow:0 2px #c67b37,inset 0 -3px #ffdf9c;border-radius:1em;min-height:4.5em;width:100%;padding:.46em .55em .52em}
+.seedChoice:active:not(:disabled){transform:translateY(1px);background:#ffedab}
+.seedChoice:disabled{opacity:.72}
+.seedPic{display:grid;place-items:center;flex:none;height:3.08em;width:3.08em;border-radius:50%;background:linear-gradient(#fff4bc 0%,#f6d678 72%,#d69f43);box-shadow:inset 0 0 0 1.5px #daae5c}
+.seedPic .icon{height:2.64em;width:2.64em;filter:drop-shadow(0px 1.5px 1px #90591c4a)}
+.seedName{line-height:1.14;font-size:1.08em;flex:1;min-width:0}
+.seedName small,.supplyTrip small{display:block;color:#7e4e2b;font-size:.78em;line-height:1.24;margin-top:.26em}
+.sowPrice{display:flex;gap:.18em;justify-content:center;align-items:center;background:linear-gradient(#42bd88,#08755f);min-width:4.4em;min-height:2.6em;font-size:.9em;color:#fffde3;box-shadow:inset 0 2px #66efb0,0 2px #145446;text-shadow:0 1px #0a5a42;padding:.3em .46em .34em;border-radius:.78em;border:1.5px solid #126045}
+.seedChoice:disabled .sowPrice{background:#e6cca6;color:#774014;box-shadow:none;text-shadow:none;border-color:#c59e64}
+.sowPrice .price .icon{width:1.35em;height:1.35em}
+.nextSeed{display:flex;align-items:center;gap:.42em;font-size:.92em;padding:.14em .52em;color:#7c4d2a}
+.nextSeed .icon{height:2em;width:2em;opacity:.76;filter:saturate(.6)}
+.seedNote{margin:.8em .32em 0;font-size:.91em}
+.drillChoice{grid-template-columns:1fr 1fr}
+.landing{background:#fff9e4;overflow:hidden;border-radius:.92em;border:2px solid #ae6829}
+.riverScene{display:block;width:100%;border-bottom:2px solid #a7652e}
+.canContents{padding:.75em .9em .9em}
+.canContents .line{margin-top:0}
+.canContents .line b{font-size:1.07em;color:#007491}
+.canContents p{margin-bottom:.7em}
+.canContents .act.good{min-height:3.1em;color:white;background:linear-gradient(#299fda,#105ba3);border-color:#123e71;text-shadow:0 2px #0a436e;box-shadow:inset 0 3px #60c9ff,inset 0 -4px #124777,0 2px #703b1e}
+.waterGauge{display:flex;gap:.22em;margin:.5em 0}
+.waterGauge i{flex:1;height:.85em;border:1.5px solid #a47647;background:#eddfba;border-radius:.42em;box-shadow:inset 0 2px 2px #94562342}
+.waterGauge i.filled{background:linear-gradient(#75fbff,#21b9ef 53%,#098bd5 54%);border-color:#1673a2;box-shadow:inset 0 2px #ceffff}
+.supplyTrip{display:flex;gap:.45em;margin:.62em 0}
+.supplyTrip button{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:.55em;line-height:1.1;background:#ffe9b5;border:1.5px solid #b77840;border-radius:.78em;padding:.42em .25em;min-height:3em}
+.supplyTrip button.enough{background:#def2b2}
+.supplyTrip .icon{height:2.3em;width:2.3em}
+.toolReason{font-size:.88em;color:#98401f;padding:.27em .08em}
+nav .panel.canTab{position:relative;gap:0;justify-content:center}
+nav .panel.canTab .icon{height:2.56em;width:2.93em}
+nav .panel.canTab span{margin-top:-.1em;font-size:.96em;line-height:1.04}
+.canTab b{margin-top:.21em;width:80%;height:.42em;flex:none;border:1px solid #7c431b;border-radius:.52em;background:linear-gradient(to right,#0eaee7 0 var(--amount),#ffeac1 var(--amount) 100%);box-shadow:inset 0 1px #fff8}
+nav .panel.canTab.canEmpty{background:linear-gradient(#defdff,#89defe);box-shadow:0 3px #84451e,inset 0 3px white,inset 0 -5px #48b5e3}
+.upgradedCan,nav .panel .upgradedCan{filter:hue-rotate(49deg) saturate(1.45)}
+.pourFx .tiltingCan{transform:rotate(-42deg);filter:drop-shadow(1px 2px 1px #43240855)}
+.flowing{animation:pourOut .96s ease both}
+.flowing .tiltingCan{animation:tipCan .94s ease-in-out both}
+.flowing .sprinkle{animation:pourStream .9s ease both}
+.flowing .jet{animation:riverDrops .34s linear infinite}
+.flowing .soilSplash{animation:soilWet .69s .19s ease-out both}
+.pourFx .tiltingCan.upgradedCan{filter:hue-rotate(49deg) saturate(1.45) drop-shadow(1px 2px 1px #43240855)}
+.fillSplash{opacity:0}
+.filling .dipCan{animation:dipIn .56s ease-in-out both}
+.filling .fillSplash{animation:soilWet .39s .16s ease-in-out both}
+@keyframes dipIn{0%,100%{transform:translate(0,0) rotate(0deg)}40%,62%{transform:translate(31px,26px) rotate(19deg)}}
+.justFilled .icon{animation:filledCan .45s ease-in-out}
+@keyframes pourOut{0%,100%{opacity:0}13%,84%{opacity:1}}
+@keyframes tipCan{0%,100%{transform:translate(3px,-6px) rotate(-5deg)}21%,73%{transform:translate(0,0) rotate(-42deg)}}
+@keyframes pourStream{0%,15%,91%,100%{opacity:0}24%,73%{opacity:1}}
+@keyframes riverDrops{to{stroke-dashoffset:-15}}
+@keyframes soilWet{from{opacity:0;transform:translateY(3px)}30%{opacity:1}to{opacity:0;transform:translateY(-4px)}}
+@keyframes filledCan{50%{transform:translateY(-6px) rotate(10deg)}}
+@media(prefers-reduced-motion:no-preference){
+ #sheet:not(.quietPet) .riverWave{animation:rippling 2.8s ease-in-out infinite alternate}
+}
+@keyframes rippling{0%{transform:translateX(-6px);opacity:.46}100%{transform:translateX(9px);opacity:.98}}
+@media(max-width:370px){
+ .seedChoice{padding:.44em .38em;gap:.38em}.seedName{font-size:.98em}.seedPic{width:2.63em;height:2.63em}.seedPic .icon{width:2.3em;height:2.3em}.sowPrice{font-size:.82em}
+}
+@media(max-height:530px) and (orientation:landscape){
+ #sheet.fieldMenu{width:min(94vw,41em)}.fieldMenu .content{padding:.52em}
+ .seedChoices{grid-template-columns:repeat(2,1fr);font-size:.88em;gap:.38em}
+ .seedChoice{gap:.42em;min-height:3.9em;padding:.32em}.seedPic{height:2.62em;width:2.62em}.seedPic .icon{height:2.4em;width:2.4em}
+ .landing{display:flex;align-items:stretch}.riverScene{width:32%;height:auto;flex:none;border:0}.canContents{flex:1;font-size:.9em}
+ nav .panel.canTab .icon{height:2.2em}
+}

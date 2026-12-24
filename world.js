@@ -20,7 +20,7 @@ function layout(top,base){
  const homeH=R(narrow?M(W*.341,hy-top-17,83)+S.house*1.4:M(77,hy-top-6)+S.house*1.6);
  const homeW=R(homeH*[1.145,1.165,1.05,1.135][S.house]);
  const barnW=R(narrow?M(W*.314,homeH*1.05,80):M(W*.202,87,homeH*1.19));
- const house=mid-dx,bx=mid+dx,by=hy-1;
+ const house=mid-dx,bx=narrow?M(mid+dx,F(W-36-barnW*.48)):mid+dx,by=hy-1;
  const shopW=R(narrow?M(W*.277,(fy-hy-10)*1.05,70):M(W*.175,75));
  const mx=narrow?mid-R(W*.245):fx0-R(M(64,(fx0)*.475));
  const my=narrow?fy-10:fy+R(fh*.65);
@@ -245,25 +245,22 @@ function buddySpot(){
  return best||{x:mid,b:base-7,w:minW}
 }
 function companionView(){
- const visit=!buddy()&&S.place===1&&S.restore>0;
- if(!visit&&!petIsHere())return '';
- let {x,b,w}=buddySpot();
- const k=visit?'pup':S.lead,p=buddy(),target=visit?'adoption':'myPet';
- const clue=!visit&&pawDestination()===S.place,gift=!visit&&digReady()&&digPlace()===S.place;
- const focus=visit?'Visit the Pet Centre':p.name+(clue?' · Adventure here':gift?' · Treasure nearby':' · My pet');
- const size=w*(visit||!grown(k)?.89:1);
- const pict=visit?'buddy0':petPic(k);
- let obj=art(pict,0,0,size,size);
- if(!visit){
+ if(!petIsHere())return '';
+ const {x,b,w}=buddySpot(),k=S.lead,p=buddy(),target='myPet';
+ const clue=pawDestination()===S.place,gift=digReady()&&digPlace()===S.place;
+ const focus=p.name+(clue?' · Adventure here':gift?' · Treasure nearby':' · My pet');
+ const size=w*(grown(k)?1:.89);
+ let obj=art(petPic(k),0,0,size,size);
+ {
   const badge={flower:'blossom',star:'crystal',ribbon:'pawPrize'}[p.wear];
   if(badge)obj+=art(badge,size*.205,-size*.11,size*.26);
  }
- if(clue||gift||visit){
-  const glyph=visit?'heart':clue?pawNext()[1]:'treasure';
+ if(clue||gift){
+  const glyph=clue?pawNext()[1]:'treasure';
   obj+='<g class="palAlert">'+ellipse(size*.406,-size*.798,8.9,8.9,'#874316')+
    ellipse(size*.406,-size*.798,7.9,7.9,'#fff8c5')+art(glyph,size*.406,-size*.636,12.5,12.5)+'</g>'
  }
- if(S.place===1)obj+=board(0,1,visit?'Pets':p.name.length>8?'My pet':p.name,M(45,w*1.13),true,11.5);
+ if(S.place===1)obj+=board(0,1,p.name.length>8?'My pet':p.name,M(45,w*1.13),true,11.5);
  const h=X(w,45*W/innerWidth);
  hot(target,focus,x,b-h*.5+(S.place===1?5:3),h,h);
  return shadow(x,b,w*.56,w*.13)+group(x,b,'<g class="myPal"><g class="breathe">'+obj+'</g></g>')
@@ -281,7 +278,7 @@ function locationMarkup(){
  const night=1-daylight();
  const area=rect(0,0,W,H,0,'url(#edge)');
  return base+'<g id="stock">'+(place===1?stockMarkup():'')+'</g><g id="garden">'+(place===1?plots.map(cropMarkup).join(''):place===2?groveMarkup():'')+'</g>'+
-  companionView()+snowCaps()+atmosphere()+area+'<g id="sunsetLight" opacity="'+Math.sin(night*Math.PI)+'">'+rect(0,0,W,H,0,'url(#evening)')+'</g><g id="night" opacity="'+night+'">'+rect(0,0,W,H,0,'url(#canopy)')+sunsets()+'</g><g id="fx"></g>'
+  (place===1?sprayHeads():'')+companionView()+snowCaps()+atmosphere()+area+(place===1?riverLanding():'')+'<g id="sunsetLight" opacity="'+Math.sin(night*Math.PI)+'">'+rect(0,0,W,H,0,'url(#evening)')+'</g><g id="night" opacity="'+night+'">'+rect(0,0,W,H,0,'url(#canopy)')+sunsets()+'</g><g id="fx"></g>'
 }
 let lastPen=-1,loadedBank='',sceneStamp='',lastGardenTick=-1;
 // Reuse the shared sprite bank across trips. Hold only the three most recent scenery images.
@@ -433,22 +430,95 @@ function moveTo(dest,direction=0){
 function scrollPlace(n){moveTo(stepPlace(n),n)}
 
 
-function doPlot(i){
- if(S.place!==1||i<0||i>=capacity())return;
- const p=S.field[i],mode=!p?'plant':ripe(p)?'pick':thirsty(p)?'water':'wait';
- if(mode==='wait'||p?.established&&mode==='water'&&S.tool<1){chosenPlot=i;openPanel('plantInfo');return}
- if(mode==='plant'&&!(S.bulbs[S.seed]>0)&&crops[S.seed].cost>S.coins){openPanel('seed');notice('Choose free carrots or sell some goods');return}
- let n=0;
- for(let q of plots){
-  if(q.i!==i&&!(mode==='pick'&&S.tool>=3)&&!(rowOf(q.i)===rowOf(i)&&(mode==='water'&&S.tool>=1||mode==='plant'&&S.tool>=4)))continue;
-  let prior=S.field[q.i];
-  if(mode==='pick'&&harvest(q.i)){bubble(q.x,q.y-8,prior.id);n++}
-  if(mode==='plant'&&plant(q.i))n++;
-  if(mode==='water'&&water(q.i)){bubble(q.x,q.y-8,'drop');n++}
+// The small landing sits on the waterfall side of the farm. The can on the
+// toolbar also opens the river, even if a custom yard covers the bank.
+function riverLanding(){
+ if(S.tool>=2||S.yard)return '';
+ const u=W/innerWidth;
+ const top=X(L.top,$('#where').getBoundingClientRect().bottom*u,$('#goal').getBoundingClientRect().bottom*u);
+ const w=X(34,44*u),x=W-(L.narrow?w*.5+1:X(32,52*u)),y=X(top+w*.5+3,H*(L.narrow?.22:.308));
+ const h=X(w*.88,44*u);
+ if(y+h*.5>=L.fy||x-w*.43<L.bx&&y>L.by-L.barnW*.92)return '';
+ hot('bank','Refill watering can at the river',x,y,w,h);
+ const bank=path('M-12 -2 Q-4 -13 12 -9 Q22 -6 53 -23 L56 0 Q27 -3 10 5 Q-10 12 -12 -2Z','#52cbce','stroke="#347c83" stroke-width="1.1"')+
+   path('M-10 -1 Q0 -10 16 -6 T52 -17 L55 -5 Q40 -6 13 1 Q-1 5 -10 -1Z','#2b9dd1')+
+   path('M-4 -4q6 2 12 0 M11 -2q5 1 9 -1 M21 -6l7 -1','none','stroke="#d1fbff" stroke-width="1.2" stroke-linecap="round"');
+ let dock='';
+ for(let j=0;j<3;j++){
+  const x=-14+4*j;
+  dock+=rect(x,-5,4,11,1,'#c77836','stroke="#724023" stroke-width=".54"')+rect(x+.3,-4.6,1.1,9,1,'#ffce77')+ellipse(x+2,-3,.56,.56,'#774024')
  }
- const what=mode==='pick'?(n===1?'1 '+goods[p.id].name.toLowerCase():n+' crops')+' in your bag':mode==='water'?(fieldReport().dry?'Watered for today!':'Watered! Tap the clock to sleep.'):raining()?'The rain watered it!':S.tool>=2?'Planted and watered!':'Tap the blue drop to water';
- finish(what)
+ return group(x,y,shadow(1,5,18,6)+bank+art('rock',-9,-3,11,9)+dock+
+  art('drop',2,2,14,16)+board(0,9,'Refill',31,true,11))
 }
+function sprayHeads(){
+ if(S.tool<2)return '';
+ const {fx0,fy,fw,fh,tw,th}=L;
+ let out='';
+ for(const y of [fy+th*.23,fy+fh-th*.23]){
+  for(const side of [-1,1]){
+   const s=M(1,tw/28),x=side===1?fx0+fw:fx0;
+   const cap=shadow(0,1,6,2)+rect(-1.9,-6,3.8,8,1.2,'#28636c','stroke="#1c3c42" stroke-width=".7"')+
+    rect(-4,-8,8,3.6,1.2,'#ed9c32','stroke="#813d19" stroke-width=".85"')+rect(-3.5,-7.5,6.5,1.1,.6,'#ffe48a')+
+    path('M-2 -9 L-2 -10 H2 V-9','#245663')+
+    path('M0 -11 q-4 -6 -8 -2 M0 -11 q4 -6 8 -2 M0 -12v-5','none','stroke="#237799" stroke-linecap="round" stroke-width="1.8"')+
+    path('M0 -11 q-4 -6 -8 -2 M0 -11 q4 -6 8 -2 M0 -12v-5','none','stroke="#b1ffff" stroke-linecap="round" stroke-width="1.1"');
+   out+=group(x,y,'<g transform="scale('+s+')">'+cap+'</g>')
+  }
+ }
+ return out
+}
+function wateringEffect(i,hits){
+ const q=plots.find(p=>p.i===i);if(!q)return;
+ // The player has one can, even when they tap several crops in quick succession.
+ $('#district .pourFx')?.remove();
+ const k=clamp(L.tw/36,.82,1.42),side=q.x>W/2?-1:1;
+ const animate=motionAllowed();
+ let stream='';
+ for(let j=-1;j<=1;j++){
+  const d='M6 -21 Q'+(-2+j*3)+' -18 '+(j*6)+' -2';
+  stream+=path(d,'none','stroke="#0788cc" stroke-width="2.3" stroke-linecap="round" opacity=".8"')+
+          path(d,'none','stroke="#c6fbff" stroke-width="1.3" stroke-dasharray="2 3" stroke-linecap="round" class="jet"')
+ }
+ const can=group(19,-27,'<g class="tiltingCan'+(S.tool===1?' upgradedCan':'')+'">'+art('can',0,16,37,33)+'</g>');
+ let splash='';
+ for(const j of hits){
+  const p=plots.find(o=>o.i===j);
+  if(p)splash+=group(p.x,p.y,'<g class="soilSplash">'+ellipse(0,1,L.tw*.32,4,'#2b91c5',.42)+path('M-7 0l-3 -3 M-3 -2l-1 -5 M4 -1l3 -4 M9 1l2 -1','none','stroke="#dbffff" stroke-width="1.7" stroke-linecap="round"')+'</g>')
+ }
+ const layer=document.createElementNS('http://www.w3.org/2000/svg','g');
+ layer.setAttribute('pointer-events','none');
+ layer.setAttribute('class',animate?'pourFx flowing':'pourFx');
+ layer.innerHTML=splash+group(q.x,q.y,'<g transform="scale('+side*k+' '+k+')"><g class="sprinkle">'+stream+'</g>'+can+'</g>');
+ $('#district').append(layer);
+ setTimeout(()=>layer.remove(),animate?990:550)
+}
+function handWater(i){
+ if(!thirsty(S.field[i]))return;
+ if(!S.canWater&&S.tool<2&&!raining())return openPanel('bank');
+ const hits=pourRow(i);
+ if(!hits.length)return;
+ const empty=!S.canWater&&S.tool<2,more=fieldReport().dry>0;
+ finish(!more?'Watered! Tap the clock to sleep.':empty?'Can empty! Tap Refill at the river.':hits.length+' watered · '+S.canWater+' left');
+ wateringEffect(i,hits)
+}
+function doPlot(i){
+ if(S.place!==1||!Number.isInteger(i)||i<0||i>=capacity())return;
+ const p=S.field[i];
+ if(!p)return choosePlot(i);
+ if(!ripe(p)){
+  if(thirsty(p)&&(!p.established||S.tool>=1))return handWater(i);
+  chosenPlot=i;openPanel('plantInfo');return
+ }
+ let n=0;
+ for(const q of plots){
+  if(q.i!==i&&S.tool<3)continue;
+  const prior=S.field[q.i];
+  if(harvest(q.i)){bubble(q.x,q.y-8,prior.id);n++}
+ }
+ finish((n===1?'1 '+goods[p.id].name.toLowerCase():n+' crops')+' in your bag')
+}
+
 function tapWorld(x,y){
  for(let s of spots)if(x>=s.x&&x<=s.x+s.w&&y>=s.y&&y<=s.y+s.h)return actOn(s.action);
  const {house,hy,homeW,homeH,bx,by,barnW,mx,my,shopW,fx0,fy,fw,fh,penX,penY,pw,ph,tw,th,mid,horizon,narrow}=L;
@@ -469,6 +539,7 @@ function tapWorld(x,y){
  if(S.place===6)return actOn('fish');
  if(y<horizon)return openPanel('time');
  if(S.place===2&&!S.orchard)return openPanel('deed');
+ if(S.place===1&&x>W*(narrow?.88:.89)&&y<H*.55)return actOn('bank');
  if(S.place<6&&x>W*(narrow?.9:.86)&&y<H*.74){bubble(x,y,'drop');return notice('Tap a blue drop to water your crops.')}
 }
 screenCanvas.addEventListener('click',e=>{let b=screenCanvas.getBoundingClientRect();tapWorld((e.clientX-b.left)*W/b.width,(e.clientY-b.top)*H/b.height)});
